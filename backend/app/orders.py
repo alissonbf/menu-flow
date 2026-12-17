@@ -1,4 +1,7 @@
-"""Regras do pedido. Toda mudança de situação passa por aqui."""
+"""Regras do pedido. Toda mudança de situação passa por aqui.
+
+O Pix é sempre simulado: nenhum valor é cobrado nem devolvido de verdade.
+"""
 
 from datetime import UTC, datetime, timedelta
 
@@ -14,6 +17,7 @@ from .models import (
     PREPARING,
     READY,
     Order,
+    Refund,
     User,
 )
 
@@ -26,12 +30,25 @@ BY_CUSTOMER = "customer"
 REFUSED = "refused"
 NO_ANSWER = "no_answer"
 NOT_PAID = "not_paid"
+BY_RESTAURANT = "restaurant"
+
+ACCEPTED = (PREPARING, READY)
 
 
-def cancel(order: Order, reason: str, now: datetime) -> None:
-    if order.status == PAID:
-        # Pagamento simulado: aqui entrará o estorno do Pix.
-        order.refunded_cents = order.total_cents
+def add_refund(
+    order: Order, cents: int, now: datetime, user: User | None = None, reason: str = ""
+) -> None:
+    order.refunded_cents += cents
+    order.refunds.append(Refund(amount_cents=cents, reason=reason, created_at=now, user=user))
+
+
+def cancel(
+    order: Order, reason: str, now: datetime, user: User | None = None, note: str = ""
+) -> None:
+    """Cancela e devolve o que ainda não foi estornado."""
+    left = order.total_cents - order.refunded_cents
+    if order.paid_at and left:
+        add_refund(order, left, now, user, note)
     order.status, order.cancel_reason, order.canceled_at = CANCELED, reason, now
 
 
@@ -61,7 +78,7 @@ def cancel_overdue(db: Session) -> int:
     return len(overdue)
 
 
-def change(db: Session, where, expected: str, apply) -> Order:
+def change(db: Session, where, expected: tuple[str, ...], apply) -> Order:
     """Trava o pedido, confere a situação e aplica a mudança.
 
     Se o cliente cancelar no instante em que o restaurante aceita, vale quem
@@ -72,7 +89,7 @@ def change(db: Session, where, expected: str, apply) -> Order:
         raise HTTPException(404, "Pedido não encontrado.")
     now = datetime.now(UTC)
     settle(order, now)
-    if order.status != expected:
+    if order.status not in expected:
         db.commit()
         raise HTTPException(409, "O pedido mudou de situação. Confira como ele está agora.")
     apply(order, now)
@@ -93,8 +110,28 @@ def accept(user: User):
 
 def refuse(user: User, note: str):
     def apply(order: Order, now: datetime) -> None:
-        cancel(order, REFUSED, now)
+        cancel(order, REFUSED, now, user, note)
         order.refusal_note, order.answered_by_id = note, user.id
+
+    return apply
+
+
+def cancel_accepted(user: User, note: str):
+    def apply(order: Order, now: datetime) -> None:
+        cancel(order, BY_RESTAURANT, now, user, note)
+        order.refusal_note = note
+
+    return apply
+
+
+def refund(user: User, cents: int, already_refunded: int, reason: str):
+    def apply(order: Order, now: datetime) -> None:
+        # Um segundo clique ou outro dono não pode repetir a devolução.
+        if order.refunded_cents != already_refunded:
+            raise HTTPException(409, "Este pedido acabou de receber um estorno. Confira o valor.")
+        if cents > order.total_cents - order.refunded_cents:
+            raise HTTPException(409, "O estorno passa do valor que o cliente pagou.")
+        add_refund(order, cents, now, user, reason)
 
     return apply
 
@@ -118,6 +155,13 @@ def seconds_left(order: Order) -> int | None:
     return max(0, round((deadline - datetime.now(UTC)).total_seconds()))
 
 
+def pix_id(order: Order) -> str | None:
+    """Identificador fictício, no formato dos comprovantes de Pix."""
+    if order.paid_at is None:
+        return None
+    return f"E99999999{order.paid_at.astimezone(UTC):%Y%m%d%H%M}{order.id:011d}"
+
+
 def order_out(order: Order) -> dict:
     """Parte do pedido comum ao cliente e ao painel."""
     return {
@@ -135,8 +179,17 @@ def order_out(order: Order) -> dict:
         "delivery_fee_cents": order.delivery_fee_cents,
         "total_cents": order.total_cents,
         "refunded_cents": order.refunded_cents,
+        "refunds": [
+            {
+                "amount_cents": refund.amount_cents,
+                "reason": refund.reason,
+                "created_at": refund.created_at,
+            }
+            for refund in order.refunds
+        ],
         "created_at": order.created_at,
         "paid_at": order.paid_at,
+        "pix_id": pix_id(order),
         "lines": [
             {
                 "name": line.name,

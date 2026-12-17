@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import './order.css'
-import { formatMoney } from './format'
+import { formatDateTime, formatMoney } from './format'
 import type { OrderBase } from './order'
 
 export function OrderLines({ order }: { order: OrderBase }) {
@@ -32,6 +32,21 @@ export function OrderLines({ order }: { order: OrderBase }) {
         <dt>Total</dt>
         <dd>{formatMoney(order.total_cents)}</dd>
       </dl>
+      {order.refunds.length > 0 && (
+        <ul className="refunds">
+          {order.refunds.map((refund, index) => (
+            <li key={index}>
+              <strong>Estorno de {formatMoney(refund.amount_cents)}</strong>
+              {refund.reason && `: ${refund.reason}`}
+              <div className="muted">
+                {formatDateTime(refund.created_at)}
+                {refund.by && ` · ${refund.by}`}
+                {refund.by === null && ' · automático'}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   )
 }

@@ -2,6 +2,10 @@ const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: '
 
 export const formatMoney = (cents: number) => currency.format(cents / 100)
 
+const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+
+export const formatDateTime = (value: string) => dateTime.format(new Date(value))
+
 /** Valor para um campo de texto: 1250 vira "12,50". */
 export const moneyInput = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
 

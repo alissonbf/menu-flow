@@ -12,7 +12,7 @@ export interface OrderBase {
   number: number
   status: OrderStatus
   seconds_left: number | null
-  cancel_reason: 'customer' | 'refused' | 'no_answer' | 'not_paid' | null
+  cancel_reason: 'customer' | 'refused' | 'no_answer' | 'not_paid' | 'restaurant' | null
   refusal_note: string
   customer_name: string
   neighborhood: string
@@ -23,7 +23,10 @@ export interface OrderBase {
   delivery_fee_cents: number
   total_cents: number
   refunded_cents: number
+  /** `by` só vem no painel; nulo quando o estorno foi automático. */
+  refunds: { amount_cents: number; reason: string; created_at: string; by?: string | null }[]
   created_at: string
   paid_at: string | null
+  pix_id: string | null
   lines: OrderLine[]
 }

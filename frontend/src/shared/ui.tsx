@@ -115,6 +115,7 @@ export function Dialog(props: {
   busy: boolean
   error: string | null
   submitLabel?: string
+  closeLabel?: string
   onSubmit: () => void
   onClose: () => void
   children: ReactNode
@@ -146,7 +147,7 @@ export function Dialog(props: {
         <ErrorText>{props.error}</ErrorText>
         <div className="actions">
           <Button type="button" variant="secondary" disabled={props.busy} onClick={props.onClose}>
-            Cancelar
+            {props.closeLabel ?? 'Cancelar'}
           </Button>
           <Button disabled={props.busy}>{props.submitLabel ?? 'Salvar'}</Button>
         </div>

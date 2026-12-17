@@ -4,8 +4,8 @@ Aplicação web de entregas para um único restaurante. Conecta cliente,
 restaurante e entregador em um mesmo fluxo, do cardápio até a entrega.
 
 > Projeto em fase inicial. Já existem o painel do restaurante, o pedido do
-> cliente com pagamento simulado e o protótipo do teste de localização. O Pix e
-> a entrega ainda não foram construídos.
+> cliente com Pix simulado e o protótipo do teste de localização. A entrega ainda
+> não foi construída.
 
 ## Preparar
 
@@ -53,13 +53,19 @@ sem resposta. O navegador só libera o som depois de um clique na página.
 O cardápio abre em http://localhost:8000 e só aceita pedidos quando o painel
 mostra **Aberto**.
 
-O Pix ainda não existe. `MENU_FLOW_SIMULATED_PAYMENT=1` mostra ao cliente um
-botão que marca o pedido como pago, sem cobrar nada. **Nunca ligue essa opção em
-produção**: qualquer pessoa faria pedidos sem pagar. Sem ela, o restaurante não
-abre.
+O pagamento é só por Pix e sempre simulado, com dados fixos: QR Code, código
+copia e cola, bancos e comprovante são fictícios, e nenhum valor é cobrado nem
+devolvido. O código é inválido de propósito, para que nenhum banco o aceite. O
+botão **Simular pagamento** faz o papel do aplicativo do banco.
+
+`MENU_FLOW_SIMULATED_PAYMENT=1` liga esse pagamento. **Não a use em um
+restaurante de verdade**: qualquer pessoa faria pedidos sem pagar. Sem ela, o
+restaurante não abre.
 
 Com o servidor rodando, um pedido não pago é cancelado em 15 minutos, e um
-pedido pago sem resposta do restaurante, em 10.
+pedido pago sem resposta do restaurante, em 10. Antes do aceite, o cancelamento
+ou a recusa devolve tudo. Depois, só o dono cancela ou estorna, no total ou em
+parte, e cada estorno guarda valor, motivo, data e autor.
 
 Fora do computador local, use o painel somente por HTTPS: sem ele, a senha
 trafega aberta na rede.

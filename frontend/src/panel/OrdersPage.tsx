@@ -1,21 +1,25 @@
 import { useState, type ReactNode } from 'react'
-import { formatMoney } from '../shared/format'
+import { formatMoney, moneyInput, parseMoney } from '../shared/format'
 import { Countdown, orderAddress, OrderLines } from '../shared/OrderLines'
-import { Button, Dialog, ErrorText, Field, useAction } from '../shared/ui'
+import { Button, Dialog, ErrorText, Field, MoneyField, useAction } from '../shared/ui'
 import { call, type Orders, type PanelOrder } from './api'
 
 const CANCELED = {
   customer: 'Cancelado pelo cliente',
   refused: 'Recusado',
   no_answer: 'Cancelado por falta de resposta',
+  restaurant: 'Cancelado pelo restaurante',
   not_paid: 'Não pago',
 }
 
 const time = (value: string) =>
   new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
-export function OrdersPage({ orders, onChange }: { orders: Orders | null; onChange: () => Promise<void> }) {
-  const [refusing, setRefusing] = useState<PanelOrder | null>(null)
+type Action = 'refuse' | 'cancel' | 'refund'
+
+export function OrdersPage(props: { orders: Orders | null; isOwner: boolean; onChange: () => Promise<void> }) {
+  const { orders, isOwner, onChange } = props
+  const [open, setOpen] = useState<{ action: Action; order: PanelOrder } | null>(null)
   const { busy, error, run } = useAction()
 
   const act = (order: PanelOrder, action: string, body?: unknown) =>
@@ -36,10 +40,30 @@ export function OrdersPage({ orders, onChange }: { orders: Orders | null; onChan
     </Button>
   )
 
+  const more = (order: PanelOrder, action: Action, label: string) => (
+    <Button
+      variant="secondary"
+      disabled={busy}
+      aria-label={`${label}: pedido ${order.number}`}
+      onClick={() => setOpen({ action, order })}
+    >
+      {label}
+    </Button>
+  )
+  const refundButton = (order: PanelOrder) =>
+    isOwner && order.refunded_cents < order.total_cents && more(order, 'refund', 'Estornar')
+  const accepted = (order: PanelOrder, next: ReactNode) => (
+    <div className="tools">
+      {next}
+      {refundButton(order)}
+      {isOwner && more(order, 'cancel', 'Cancelar')}
+    </div>
+  )
+
   return (
     <>
       <h1>Pedidos</h1>
-      {!refusing && <ErrorText>{error}</ErrorText>}
+      {!open && <ErrorText>{error}</ErrorText>}
       {orders.active.length === 0 && <p className="empty">Nenhum pedido em andamento.</p>}
       <OrderList title="Novos" orders={only('paid')}>
         {(order) => (
@@ -49,23 +73,16 @@ export function OrdersPage({ orders, onChange }: { orders: Orders | null; onChan
             </p>
             <div className="tools">
               {step(order, 'accept', 'Aceitar')}
-              <Button
-                variant="secondary"
-                disabled={busy}
-                aria-label={`Recusar: pedido ${order.number}`}
-                onClick={() => setRefusing(order)}
-              >
-                Recusar
-              </Button>
+              {more(order, 'refuse', 'Recusar')}
             </div>
           </>
         )}
       </OrderList>
       <OrderList title="Em preparo" orders={only('preparing')}>
-        {(order) => step(order, 'ready', 'Pronto')}
+        {(order) => accepted(order, step(order, 'ready', 'Pronto'))}
       </OrderList>
       <OrderList title="Prontos" orders={only('ready')}>
-        {(order) => step(order, 'deliver', 'Entregue')}
+        {(order) => accepted(order, step(order, 'deliver', 'Entregue'))}
       </OrderList>
 
       {orders.finished.length > 0 && (
@@ -73,25 +90,30 @@ export function OrdersPage({ orders, onChange }: { orders: Orders | null; onChan
           <summary>Encerrados nas últimas 12 horas ({orders.finished.length})</summary>
           <OrderList orders={orders.finished}>
             {(order) => (
-              <p className="muted">
-                {order.cancel_reason ? CANCELED[order.cancel_reason] : 'Entregue'}
-                {order.refusal_note && `: ${order.refusal_note}`}
-                {order.refunded_cents > 0 && ` · Estornado ${formatMoney(order.refunded_cents)}`}
-                {order.answered_by && ` · Respondido por ${order.answered_by}`}
-              </p>
+              <>
+                <p className="muted">
+                  {order.cancel_reason ? CANCELED[order.cancel_reason] : 'Entregue'}
+                  {/* O motivo já aparece no estorno, quando há um. */}
+                  {order.refusal_note &&
+                    order.refunds.every(({ reason }) => reason !== order.refusal_note) &&
+                    `: ${order.refusal_note}`}
+                  {order.answered_by && ` · Respondido por ${order.answered_by}`}
+                </p>
+                {order.status === 'delivered' && refundButton(order)}
+              </>
             )}
           </OrderList>
         </details>
       )}
 
-      {refusing && (
-        <RefuseDialog
-          order={refusing}
+      {open && (
+        <ActionDialog
+          {...open}
           busy={busy}
           error={error}
-          onClose={() => setRefusing(null)}
-          onRefuse={async (note) => {
-            if (await act(refusing, 'refuse', { note })) setRefusing(null)
+          onClose={() => setOpen(null)}
+          onSubmit={async (body) => {
+            if (await act(open.order, open.action, body)) setOpen(null)
           }}
         />
       )}
@@ -134,26 +156,69 @@ function OrderList(props: {
   )
 }
 
-function RefuseDialog(props: {
+const DIALOG = {
+  refuse: { title: 'Recusar', submit: 'Recusar e estornar' },
+  cancel: { title: 'Cancelar', submit: 'Cancelar e estornar' },
+  refund: { title: 'Estornar', submit: 'Estornar' },
+}
+
+/** Recusa, cancelamento ou estorno: os três devolvem dinheiro ao cliente. */
+function ActionDialog(props: {
+  action: Action
   order: PanelOrder
   busy: boolean
   error: string | null
   onClose: () => void
-  onRefuse: (note: string) => void
+  onSubmit: (body: unknown) => void
 }) {
-  const [note, setNote] = useState('')
+  const { action, order } = props
+  const left = order.total_cents - order.refunded_cents
+  const [reason, setReason] = useState('')
+  const [amount, setAmount] = useState(moneyInput(left))
+  const cents = parseMoney(amount)
+
+  const submit = () =>
+    props.onSubmit(
+      action === 'refuse'
+        ? { note: reason }
+        : action === 'cancel'
+          ? { reason }
+          : { reason, amount_cents: cents, refunded_cents: order.refunded_cents },
+    )
+
   return (
     <Dialog
-      title={`Recusar pedido ${props.order.number}`}
-      submitLabel="Recusar e estornar"
+      title={`${DIALOG[action].title} pedido ${order.number}`}
+      submitLabel={
+        action === 'refund' && cents ? `Estornar ${formatMoney(cents)}` : DIALOG[action].submit
+      }
+      closeLabel="Voltar"
       busy={props.busy}
       error={props.error}
       onClose={props.onClose}
-      onSubmit={() => props.onRefuse(note)}
+      onSubmit={submit}
     >
-      <p>O cliente recebe de volta {formatMoney(props.order.total_cents)}. Não dá para desfazer.</p>
-      <Field label="Motivo" hint="Opcional. O cliente verá este texto.">
-        <input maxLength={200} value={note} onChange={(event) => setNote(event.target.value)} />
+      {action === 'refund' ? (
+        <>
+          <p>O pedido continua como está. O valor volta para o cliente por Pix, e não dá para desfazer.</p>
+          <MoneyField
+            label="Valor (R$)"
+            hint={`Até ${formatMoney(left)}.`}
+            required
+            value={amount}
+            onChange={setAmount}
+          />
+        </>
+      ) : (
+        <p>O cliente recebe de volta {formatMoney(left)}. Não dá para desfazer.</p>
+      )}
+      <Field label="Motivo" hint={`${action === 'refuse' ? 'Opcional. ' : ''}O cliente verá este texto.`}>
+        <input
+          maxLength={200}
+          required={action !== 'refuse'}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
       </Field>
     </Dialog>
   )

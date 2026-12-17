@@ -247,6 +247,25 @@ class Order(Base):
     lines: Mapped[list["OrderLine"]] = relationship(
         order_by="OrderLine.position", cascade="all, delete-orphan", passive_deletes=True
     )
+    refunds: Mapped[list["Refund"]] = relationship(
+        order_by="Refund.id", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class Refund(Base):
+    """Cada devolução do Pix. A soma de um pedido é Order.refunded_cents."""
+
+    __tablename__ = "refunds"
+    __table_args__ = (CheckConstraint("amount_cents > 0", name="amount"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    amount_cents: Mapped[int]
+    reason: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Vazio no estorno automático: cancelamento do cliente ou prazo vencido.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    user: Mapped[User | None] = relationship()
 
 
 class OrderLine(Base):

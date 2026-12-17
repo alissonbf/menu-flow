@@ -3,9 +3,11 @@ import { formatMoney } from '../shared/format'
 import { RequestError, send } from '../shared/http'
 import type { OrderStatus } from '../shared/order'
 import { Countdown, orderAddress, OrderLines } from '../shared/OrderLines'
-import { Button, ErrorText, Field, Masthead, Notice, useAction } from '../shared/ui'
+import { Button, ErrorText, Masthead, Notice, useAction } from '../shared/ui'
 import type { CustomerOrder } from './api'
 import { lastOrder, rememberOrder } from './cart'
+import { CopyField } from './CopyField'
+import { PixPayment, PixReceipt } from './PixPayment'
 
 const STEPS: { status: OrderStatus; label: string }[] = [
   { status: 'awaiting_payment', label: 'Pagamento' },
@@ -19,6 +21,7 @@ const CANCELED = {
   customer: 'Você cancelou o pedido.',
   refused: 'O restaurante não pôde aceitar o pedido.',
   no_answer: 'O restaurante não respondeu a tempo, e o pedido foi cancelado.',
+  restaurant: 'O restaurante precisou cancelar o pedido.',
   not_paid: 'O prazo para pagar terminou, e o pedido foi cancelado.',
 }
 
@@ -105,7 +108,7 @@ export function OrderPage({ token }: { token: string }) {
           <Notice tone="danger" role="status">
             <strong>{CANCELED[order.cancel_reason!]}</strong>
             {order.refusal_note && <div>Motivo: {order.refusal_note}</div>}
-            {order.refunded_cents > 0 && <div>Valor estornado: {formatMoney(order.refunded_cents)}.</div>}
+            {order.refunded_cents > 0 && <div>Valor devolvido por Pix: {formatMoney(order.refunded_cents)}.</div>}
           </Notice>
         ) : (
           <ol className="steps" aria-label="Andamento do pedido">
@@ -125,19 +128,7 @@ export function OrderPage({ token }: { token: string }) {
         )}
 
         {order.status === 'awaiting_payment' && (
-          <section className="card">
-            <p>
-              Pague {formatMoney(order.total_cents)} em até <Countdown order={order} />.
-            </p>
-            {order.can_simulate_payment && (
-              <>
-                <p className="muted">Pagamento de teste: nenhum valor é cobrado.</p>
-                <Button block disabled={busy} onClick={() => act('/simulated-payment')}>
-                  Simular pagamento
-                </Button>
-              </>
-            )}
-          </section>
+          <PixPayment order={order} busy={busy} onPay={() => act('/simulated-payment')} />
         )}
         {order.status === 'paid' && (
           <p>
@@ -163,41 +154,26 @@ export function OrderPage({ token }: { token: string }) {
             Entrega para {order.customer_name}: {orderAddress(order)}
           </p>
         </section>
+        <PixReceipt order={order} />
         <p>
           Precisa de ajuda? Ligue para o restaurante:{' '}
           <a href={`tel:${order.restaurant.phone.replace(/[^\d+]/g, '')}`}>{order.restaurant.phone}</a>
         </p>
-        {!finished && <CopyLink />}
+        {!finished && (
+          <section className="card">
+            <CopyField
+              label="Link deste pedido"
+              hint="Guarde para acompanhar em outro aparelho. Quem tem o link vê o pedido."
+              value={location.href}
+              button="Copiar link"
+              done="Link copiado"
+            />
+          </section>
+        )}
         <p>
           <a href="#/">Ver o cardápio</a>
         </p>
       </main>
     </>
-  )
-}
-
-function CopyLink() {
-  const [copied, setCopied] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(location.href)
-      setCopied(true)
-    } catch {
-      // Sem permissão ou sem HTTPS: deixa o link selecionado para copiar à mão.
-      input.current?.select()
-    }
-  }
-
-  return (
-    <section className="card">
-      <Field label="Link deste pedido" hint="Guarde para acompanhar em outro aparelho. Quem tem o link vê o pedido.">
-        <input ref={input} readOnly value={location.href} onFocus={(event) => event.target.select()} />
-      </Field>
-      <Button block variant="secondary" onClick={copy}>
-        {copied ? 'Link copiado' : 'Copiar link'}
-      </Button>
-    </section>
   )
 }

@@ -41,7 +41,7 @@ def db(sessions):
             text(
                 "TRUNCATE users, login_sessions, categories, items, photos, option_groups,"
                 " options, item_option_groups, opening_hours, neighborhoods, orders,"
-                " order_lines RESTART IDENTITY"
+                " order_lines, refunds RESTART IDENTITY"
             )
         )
         db.execute(

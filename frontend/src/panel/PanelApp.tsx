@@ -170,7 +170,7 @@ function Panel(props: { user: User; page: string | undefined; onSignOut: () => v
             </Button>
           </section>
         )}
-        {current === 'pedidos' && <OrdersPage orders={orders} onChange={reload} />}
+        {current === 'pedidos' && <OrdersPage orders={orders} isOwner={isOwner} onChange={reload} />}
         {current === 'cardapio' && <MenuPage isOwner={isOwner} onChange={refresh} />}
         {current === 'opcoes' && <OptionsPage isOwner={isOwner} />}
         {current === 'restaurante' && settings && (

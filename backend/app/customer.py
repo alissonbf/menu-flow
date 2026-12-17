@@ -263,7 +263,7 @@ def get_order(token: Token, db: Db, simulated: PaymentAvailable):
 def simulate_payment(token: Token, db: Db, simulated: PaymentAvailable):
     if not simulated:
         raise HTTPException(404, "Pagamento simulado desligado.")
-    order = orders.change(db, Order.token == token, AWAITING_PAYMENT, orders.pay)
+    order = orders.change(db, Order.token == token, (AWAITING_PAYMENT,), orders.pay)
     return customer_view(db, order, simulated)
 
 
@@ -274,7 +274,7 @@ def cancel_order(token: Token, db: Db, simulated: PaymentAvailable):
     order = orders.change(
         db,
         Order.token == token,
-        expected,
+        (expected,),
         lambda order, now: orders.cancel(order, orders.BY_CUSTOMER, now),
     )
     return customer_view(db, order, simulated)

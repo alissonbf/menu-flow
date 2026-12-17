@@ -37,3 +37,8 @@
 .steps li.current { color: inherit; font-weight: 700; }
 .steps li.current::before { border-color: var(--color-accent); background: var(--color-accent); }
 .summary { margin-top: var(--space-4); }
+.pix h2 { margin-top: 0; }
+.pix-total { margin: 0; font-size: var(--text-2xl); font-weight: 700; line-height: 1.2; }
+.pix-qr { display: block; margin: 0 auto var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-sm); }
+.receipt { grid-template-columns: auto 1fr; margin: var(--space-3) 0; }
+.receipt dd { overflow-wrap: anywhere; }
