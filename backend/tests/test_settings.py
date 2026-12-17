@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.hours import has_overlap, is_open
+from app.hours import has_overlap, is_open, next_opening
 
 RESTAURANT = {
     "name": "Cantina",
@@ -117,3 +117,17 @@ def test_same_neighborhood_is_not_added_twice(owner):
     id = added.json()["neighborhoods"][0]["id"]
     assert owner.delete(f"{url}/{id}").status_code == 204
     assert owner.delete(f"{url}/{id}").status_code == 404
+
+
+def test_next_opening():
+    week = [period(0, 11, 14), period(0, 18, 23)]
+    assert next_opening(week, at(1, 9)) == (0, 11 * 60)
+    assert next_opening(week, at(1, 15)) == (0, 18 * 60)
+    assert next_opening(week, at(1, 23, 30)) == (0, 11 * 60)  # só na semana seguinte
+    assert next_opening(week, at(7, 12)) == (0, 11 * 60)
+    assert next_opening([], at(1, 9)) is None
+
+
+def test_without_payment_the_restaurant_does_not_open(app, owner):
+    app.state.simulated_payment = False
+    assert "payment" in owner.get("/api/panel/settings").json()["missing"]

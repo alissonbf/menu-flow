@@ -40,7 +40,8 @@ def db(sessions):
         db.execute(
             text(
                 "TRUNCATE users, login_sessions, categories, items, photos, option_groups,"
-                " options, item_option_groups, opening_hours, neighborhoods RESTART IDENTITY"
+                " options, item_option_groups, opening_hours, neighborhoods, orders,"
+                " order_lines RESTART IDENTITY"
             )
         )
         db.execute(
@@ -58,7 +59,7 @@ def db(sessions):
 
 @pytest.fixture
 def app(tmp_path, sessions, db):
-    return create_app(tmp_path, sessions)
+    return create_app(tmp_path, sessions, simulated_payment=True)
 
 
 def sign_in(app, login, password=PASSWORD):

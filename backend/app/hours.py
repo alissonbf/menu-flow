@@ -30,6 +30,16 @@ def is_open(periods: Iterable[Period], local_now: datetime) -> bool:
     )
 
 
+def next_opening(periods: Iterable[Period], local_now: datetime) -> tuple[int, int] | None:
+    """Dia da semana e minuto da próxima abertura."""
+    minute = local_now.weekday() * DAY + local_now.hour * 60 + local_now.minute
+    waits = [(_span(period)[0] - minute) % WEEK or WEEK for period in periods]
+    if not waits:
+        return None
+    weekday, opens = divmod((minute + min(waits)) % WEEK, DAY)
+    return weekday, opens
+
+
 def has_overlap(periods: Iterable[Period]) -> bool:
     spans = sorted(map(_span, periods))
     if not spans:

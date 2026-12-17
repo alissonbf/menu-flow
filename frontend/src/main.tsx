@@ -1,10 +1,11 @@
 import { lazy, StrictMode, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CourierPage } from './CourierPage'
+import { CustomerApp } from './customer/CustomerApp'
 import { HomePage } from './HomePage'
-import { ViewerPage } from './ViewerPage'
 import './styles.css'
 
+const ViewerPage = lazy(() => import('./ViewerPage').then((m) => ({ default: m.ViewerPage })))
 const PanelApp = lazy(() => import('./panel/PanelApp').then((m) => ({ default: m.PanelApp })))
 
 function App() {
@@ -18,14 +19,20 @@ function App() {
 
   const [, page, token] = hash.split('/')
   if (page === 'entregador' && token) return <CourierPage key={token} token={token} />
-  if (page === 'ver' && token) return <ViewerPage key={token} token={token} />
+  if (page === 'ver' && token)
+    return (
+      <Suspense fallback={null}>
+        <ViewerPage key={token} token={token} />
+      </Suspense>
+    )
   if (page === 'painel')
     return (
       <Suspense fallback={null}>
         <PanelApp page={token} />
       </Suspense>
     )
-  return <HomePage />
+  if (page === 'teste') return <HomePage />
+  return <CustomerApp page={page} token={token} />
 }
 
 createRoot(document.getElementById('root')!).render(

@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, deferred, mapped_column, relationship
 
 OWNER = "owner"
@@ -183,3 +184,81 @@ class Option(Base):
     price_cents: Mapped[int] = mapped_column(default=0)  # somado ao preço do item
     sold_out: Mapped[bool] = mapped_column(default=False)
     position: Mapped[int]
+
+
+# Situações do pedido
+AWAITING_PAYMENT = "awaiting_payment"
+PAID = "paid"  # esperando o aceite do restaurante
+PREPARING = "preparing"
+READY = "ready"
+DELIVERED = "delivered"
+CANCELED = "canceled"
+
+
+class Order(Base):
+    """Guarda cópias de nomes e preços: mudar o cardápio não altera pedidos antigos."""
+
+    __tablename__ = "orders"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('awaiting_payment', 'paid', 'preparing', 'ready', 'delivered', 'canceled')",
+            name="status",
+        ),
+        CheckConstraint(
+            "(status = 'canceled') = (cancel_reason IS NOT NULL)"
+            " AND (status = 'canceled') = (canceled_at IS NOT NULL)",
+            name="cancel",
+        ),
+        CheckConstraint("total_cents = subtotal_cents + delivery_fee_cents", name="total"),
+        CheckConstraint("refunded_cents BETWEEN 0 AND total_cents", name="refunded"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Faz parte do link do cliente: quem o tem vê o pedido.
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    # Criada pelo navegador: reenviar o mesmo pedido não o duplica.
+    request_key: Mapped[str] = mapped_column(String(64), unique=True)
+    status: Mapped[str] = mapped_column(String(20), default=AWAITING_PAYMENT, index=True)
+
+    customer_name: Mapped[str] = mapped_column(String(80))
+    customer_phone: Mapped[str] = mapped_column(String(20))
+    neighborhood: Mapped[str] = mapped_column(String(80))
+    street: Mapped[str] = mapped_column(String(120))
+    street_number: Mapped[str] = mapped_column(String(20))
+    complement: Mapped[str] = mapped_column(String(120))
+
+    subtotal_cents: Mapped[int]
+    delivery_fee_cents: Mapped[int]
+    total_cents: Mapped[int]
+    refunded_cents: Mapped[int] = mapped_column(default=0)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    canceled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    cancel_reason: Mapped[str | None] = mapped_column(String(20))
+    refusal_note: Mapped[str] = mapped_column(String(200), default="")
+    # Quem aceitou ou recusou.
+    answered_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    answered_by: Mapped[User | None] = relationship()
+    lines: Mapped[list["OrderLine"]] = relationship(
+        order_by="OrderLine.position", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class OrderLine(Base):
+    __tablename__ = "order_lines"
+    __table_args__ = (CheckConstraint("quantity >= 1", name="quantity"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int]
+    name: Mapped[str] = mapped_column(String(80))
+    quantity: Mapped[int]
+    unit_price_cents: Mapped[int]  # já com as opções
+    # [{"group": "Tamanho", "name": "Grande", "price_cents": 1500}]
+    options: Mapped[list[dict]] = mapped_column(JSONB)
+    note: Mapped[str] = mapped_column(String(200))

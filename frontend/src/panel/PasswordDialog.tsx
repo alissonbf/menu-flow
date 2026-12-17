@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { call } from './api'
-import { Dialog, Field, useAction } from './ui'
+import { Dialog, Field, useAction } from '../shared/ui'
 
 export function PasswordDialog({ onClose }: { onClose: () => void }) {
   const [current, setCurrent] = useState('')

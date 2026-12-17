@@ -1,3 +1,6 @@
+import type { OrderBase } from '../shared/order'
+import { RequestError, send } from '../shared/http'
+
 export type Role = 'owner' | 'attendant'
 
 export interface User {
@@ -14,7 +17,7 @@ export interface Period {
   closes: number
 }
 
-export type Missing = 'restaurant' | 'delivery_fee' | 'hours' | 'neighborhoods' | 'menu'
+export type Missing = 'restaurant' | 'delivery_fee' | 'hours' | 'neighborhoods' | 'menu' | 'payment'
 
 export interface Settings {
   name: string
@@ -67,48 +70,26 @@ export interface Menu {
   groups: Group[]
 }
 
-export class PanelError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message)
-  }
+export interface PanelOrder extends OrderBase {
+  id: number
+  customer_phone: string
+  answered_by: string | null
+}
+
+export interface Orders {
+  active: PanelOrder[]
+  finished: PanelOrder[]
 }
 
 export const signedOut = new EventTarget()
 
-async function errorMessage(response: Response): Promise<string> {
-  const detail = await response
-    .json()
-    .then((body) => body.detail)
-    .catch(() => null)
-  if (typeof detail === 'string') return detail
-  // As mensagens próprias da API chegam com este prefixo; as demais são técnicas.
-  const own = Array.isArray(detail) && String(detail[0]?.msg).match(/^Value error, (.+\.)$/)
-  if (own) return own[1]
-  if (response.status === 422) return 'Confira os campos: há um valor inválido.'
-  return 'O servidor não respondeu como esperado. Tente de novo.'
-}
-
 export async function call<T = void>(method: string, path: string, body?: unknown): Promise<T> {
-  const isFile = body instanceof Blob
-  let response: Response
   try {
-    response = await fetch(`/api/panel${path}`, {
-      method,
-      headers: body === undefined || isFile ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : isFile ? body : JSON.stringify(body),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(isFile ? 60_000 : 15_000),
-    })
-  } catch {
-    throw new PanelError(0, 'Sem conexão com o servidor. Tente de novo.')
+    return await send<T>(method, `/panel${path}`, body)
+  } catch (error) {
+    if (error instanceof RequestError && error.status === 401) {
+      signedOut.dispatchEvent(new Event('signedout'))
+    }
+    throw error
   }
-  if (!response.ok) {
-    const message = await errorMessage(response)
-    if (response.status === 401) signedOut.dispatchEvent(new Event('signedout'))
-    throw new PanelError(response.status, message)
-  }
-  return (response.status === 204 ? undefined : await response.json()) as T
 }

@@ -3,9 +3,9 @@
 Aplicação web de entregas para um único restaurante. Conecta cliente,
 restaurante e entregador em um mesmo fluxo, do cardápio até a entrega.
 
-> Projeto em fase inicial. Já existem o painel do restaurante, com acessos,
-> cardápio e configurações, e o protótipo do teste de localização. O pedido do
-> cliente, o Pix e a entrega ainda não foram construídos.
+> Projeto em fase inicial. Já existem o painel do restaurante, o pedido do
+> cliente com pagamento simulado e o protótipo do teste de localização. O Pix e
+> a entrega ainda não foram construídos.
 
 ## Preparar
 
@@ -38,12 +38,28 @@ Crie o primeiro acesso de dono, na pasta `backend`:
 Rode o servidor, também na pasta `backend`:
 
 ```bash
-.venv/bin/uvicorn app.main:app --port 8000
+MENU_FLOW_SIMULATED_PAYMENT=1 .venv/bin/uvicorn app.main:app --port 8000
 ```
 
 O painel abre em http://localhost:8000/#/painel. Os outros acessos são criados
-na aba Equipe. O atendente pausa os pedidos e marca itens esgotados; só o dono
-muda o cardápio, as configurações e a equipe.
+na aba Equipe. O atendente cuida dos pedidos, pausa o restaurante e marca itens
+esgotados; só o dono muda o cardápio, as configurações e a equipe.
+
+Deixe o painel aberto durante o funcionamento: ele toca enquanto houver pedido
+sem resposta. O navegador só libera o som depois de um clique na página.
+
+## Pedido do cliente
+
+O cardápio abre em http://localhost:8000 e só aceita pedidos quando o painel
+mostra **Aberto**.
+
+O Pix ainda não existe. `MENU_FLOW_SIMULATED_PAYMENT=1` mostra ao cliente um
+botão que marca o pedido como pago, sem cobrar nada. **Nunca ligue essa opção em
+produção**: qualquer pessoa faria pedidos sem pagar. Sem ela, o restaurante não
+abre.
+
+Com o servidor rodando, um pedido não pago é cancelado em 15 minutos, e um
+pedido pago sem resposta do restaurante, em 10.
 
 Fora do computador local, use o painel somente por HTTPS: sem ele, a senha
 trafega aberta na rede.
@@ -64,7 +80,7 @@ Na pasta `backend`:
 .venv/bin/uvicorn app.main:app --port 8000
 ```
 
-A página abre em http://localhost:8000.
+A página abre em http://localhost:8000/#/teste.
 
 ### Abrir no celular
 
@@ -81,7 +97,7 @@ mkdir -p .certs && openssl req -x509 -newkey rsa:2048 -nodes -days 30 -keyout .c
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile .certs/key.pem --ssl-certfile .certs/cert.pem
 ```
 
-Abra `https://IP_DO_COMPUTADOR:8443` no celular e aceite o aviso de certificado.
+Abra `https://IP_DO_COMPUTADOR:8443/#/teste` no celular e aceite o aviso de certificado.
 Longe do Wi-Fi, as posições ficam guardadas no celular e são enviadas na volta,
 desde que os dados do navegador não sejam apagados; o mapa ao vivo não funciona
 nesse intervalo.
@@ -92,7 +108,8 @@ nesse intervalo.
 docker run --rm --network host cloudflare/cloudflared:latest tunnel --url http://localhost:8000
 ```
 
-O comando mostra um endereço `https://….trycloudflare.com`. Enquanto o túnel
+O comando mostra um endereço `https://….trycloudflare.com`; acrescente `/#/teste`.
+Enquanto o túnel
 estiver aberto, qualquer pessoa com o endereço acessa a página: encerre com
 Ctrl+C ao terminar.
 

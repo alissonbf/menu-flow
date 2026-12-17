@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { call, type Settings } from './api'
-import { formatTime, moneyInput, parseMoney, parseTime } from './format'
-import { ErrorText, Field, MoneyField, useAction } from './ui'
+import { formatTime, moneyInput, parseMoney, parseTime } from '../shared/format'
+import { ErrorText, Field, MoneyField, useAction } from '../shared/ui'
 
 const WEEKDAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']
 

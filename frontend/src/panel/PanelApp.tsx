@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { call, PanelError, signedOut, type Missing, type Settings, type User } from './api'
+import { call, signedOut, type Missing, type Settings, type User } from './api'
+import { RequestError } from '../shared/http'
 import { LoginPage } from './LoginPage'
 import { MenuPage } from './MenuPage'
 import { OptionsPage } from './OptionsPage'
+import { OrdersPage } from './OrdersPage'
 import { PasswordDialog } from './PasswordDialog'
 import { SettingsPage } from './SettingsPage'
 import { TeamPage } from './TeamPage'
-import { ErrorText, useAction } from './ui'
+import { useOrders } from './useOrders'
+import { ErrorText, useAction } from '../shared/ui'
 import './panel.css'
 
 const STATUS = {
@@ -22,6 +25,7 @@ const MISSING: Record<Missing, string> = {
   hours: 'horário',
   neighborhoods: 'bairros atendidos',
   menu: 'um item visível no cardápio',
+  payment: 'forma de pagamento',
 }
 
 export function PanelApp({ page }: { page: string | undefined }) {
@@ -35,7 +39,7 @@ export function PanelApp({ page }: { page: string | undefined }) {
         try {
           setUser(await call<User>('GET', '/session'))
         } catch (cause) {
-          if (!(cause instanceof PanelError && cause.status === 401)) throw cause
+          if (!(cause instanceof RequestError && cause.status === 401)) throw cause
           setUser(null)
         }
       }),
@@ -65,6 +69,7 @@ function Panel(props: { user: User; page: string | undefined; onSignOut: () => v
   const [settings, setSettings] = useState<Settings | null>(null)
   const [changingPassword, setChangingPassword] = useState(false)
   const { busy, error, run } = useAction()
+  const { orders, offline, muted, waiting, reload } = useOrders()
 
   const refresh = useCallback(
     () => run(async () => setSettings(await call<Settings>('GET', '/settings'))),
@@ -78,6 +83,7 @@ function Panel(props: { user: User; page: string | undefined; onSignOut: () => v
   }, [refresh])
 
   const tabs = [
+    { id: 'pedidos', label: 'Pedidos' },
     { id: 'cardapio', label: 'Cardápio' },
     { id: 'opcoes', label: 'Opções' },
     ...(isOwner
@@ -87,7 +93,7 @@ function Panel(props: { user: User; page: string | undefined; onSignOut: () => v
         ]
       : []),
   ]
-  const current = tabs.find((tab) => tab.id === props.page)?.id ?? 'cardapio'
+  const current = tabs.find((tab) => tab.id === props.page)?.id ?? 'pedidos'
 
   return (
     <div className="panel">
@@ -118,13 +124,21 @@ function Panel(props: { user: User; page: string | undefined; onSignOut: () => v
               aria-current={tab.id === current ? 'page' : undefined}
             >
               {tab.label}
+              {tab.id === 'pedidos' && waiting > 0 && <span className="badge">{waiting}</span>}
             </a>
           ))}
         </nav>
       </header>
 
       <main>
-        <ErrorText>{error}</ErrorText>
+        <ErrorText>
+          {offline ? 'Sem conexão: pedidos novos não aparecem até ela voltar.' : error}
+        </ErrorText>
+        {muted && (
+          <p className="alert">
+            O aviso sonoro está desligado. <button className="secondary">Ativar som</button>
+          </p>
+        )}
         {settings && (
           <section className={`state ${settings.status}`}>
             <div>
@@ -149,6 +163,7 @@ function Panel(props: { user: User; page: string | undefined; onSignOut: () => v
             </button>
           </section>
         )}
+        {current === 'pedidos' && <OrdersPage orders={orders} onChange={reload} />}
         {current === 'cardapio' && <MenuPage isOwner={isOwner} onChange={refresh} />}
         {current === 'opcoes' && <OptionsPage isOwner={isOwner} />}
         {current === 'restaurante' && settings && (

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { call, type Category, type Item, type Menu } from './api'
-import { formatMoney, moved } from './format'
+import { formatMoney, moved } from '../shared/format'
 import { ItemDialog } from './ItemDialog'
-import { Dialog, ErrorText, Field, MoveButtons, useAction } from './ui'
+import { Dialog, ErrorText, Field, MoveButtons, useAction } from '../shared/ui'
 
 type Editing =
   | { kind: 'category'; category?: Category }

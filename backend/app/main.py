@@ -1,7 +1,10 @@
+import asyncio
 import csv
 import io
+import logging
 import os
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
@@ -10,14 +13,19 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session, sessionmaker
 
+from . import customer
 from .db import session_factory
-from .panel import access, menu, settings
+from .orders import cancel_overdue
+from .panel import access, menu, orders, settings
 from .report import summarize
 from .security import AttemptLimiter
 from .store import LimitReached, LocationTest, Store
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = BACKEND_DIR.parent / "frontend" / "dist"
+DEADLINE_CHECK_SECONDS = 5
+
+logger = logging.getLogger("uvicorn.error")
 
 EventType = Literal[
     "start",
@@ -61,13 +69,46 @@ def now_ms() -> int:
     return int(time.time() * 1000)
 
 
-def create_app(data_dir: Path, sessions: sessionmaker[Session] | None = None) -> FastAPI:
-    app = FastAPI(title="menu-flow")
+def run_deadlines(sessions: sessionmaker[Session]) -> None:
+    with sessions() as db:
+        cancel_overdue(db)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Cancela os pedidos vencidos mesmo sem nenhuma tela aberta."""
+
+    async def watch() -> None:
+        failing = False
+        while True:
+            try:
+                await asyncio.to_thread(run_deadlines, app.state.sessions)
+                failing = False
+            except Exception:
+                # Sem banco, o teste de localização continua; avisa uma vez por queda.
+                if not failing:
+                    logger.exception("Falha ao conferir os prazos dos pedidos")
+                failing = True
+            await asyncio.sleep(DEADLINE_CHECK_SECONDS)
+
+    task = asyncio.create_task(watch())
+    yield
+    task.cancel()
+
+
+def create_app(
+    data_dir: Path,
+    sessions: sessionmaker[Session] | None = None,
+    simulated_payment: bool = False,
+) -> FastAPI:
+    app = FastAPI(title="menu-flow", lifespan=lifespan)
+    app.state.simulated_payment = simulated_payment
     app.state.sessions = sessions or session_factory()
     app.state.attempts = AttemptLimiter()
-    for module in (access, settings, menu):
+    for module in (access, settings, menu, orders):
         app.include_router(module.router, prefix="/api/panel")
     app.include_router(menu.public_router)
+    app.include_router(customer.router)
 
     store = Store(data_dir)
 
@@ -147,4 +188,8 @@ def create_app(data_dir: Path, sessions: sessionmaker[Session] | None = None) ->
     return app
 
 
-app = create_app(Path(os.environ.get("MENU_FLOW_DATA_DIR", BACKEND_DIR / "data")))
+app = create_app(
+    Path(os.environ.get("MENU_FLOW_DATA_DIR", BACKEND_DIR / "data")),
+    # Só para desenvolvimento: qualquer pessoa marca o próprio pedido como pago.
+    simulated_payment=os.environ.get("MENU_FLOW_SIMULATED_PAYMENT") == "1",
+)

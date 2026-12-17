@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { call, type Group, type Menu } from './api'
-import { formatMoney, moneyInput, moved, parseMoney } from './format'
-import { Dialog, ErrorText, Field, MoneyField, MoveButtons, useAction } from './ui'
+import { formatMoney, moneyInput, moved, parseMoney } from '../shared/format'
+import { Dialog, ErrorText, Field, MoneyField, MoveButtons, useAction } from '../shared/ui'
 
 function rule({ min_choices: min, max_choices: max }: Group): string {
   if (min === max) return min === 1 ? 'Escolha 1, obrigatório' : `Escolha ${min}, obrigatório`

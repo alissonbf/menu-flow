@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..models import OWNER, LoginSession, User
 from ..security import AttemptLimiter, check_password, hash_password, hash_token, new_token
-from .common import SESSION_COOKIE, CurrentUser, Db, Id, Name, OwnerOnly, get_or_404
+from ..common import SESSION_COOKIE, CurrentUser, Db, Id, Name, OwnerOnly, get_or_404
 
 SESSION_DAYS = 30
 ATTEMPTS_PER_LOGIN = 5

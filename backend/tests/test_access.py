@@ -31,7 +31,7 @@ def test_every_panel_route_requires_login(app):
     assert checked > 20
 
 
-def test_attendant_only_pauses_and_marks_sold_out(attendant):
+def test_attendant_permissions(attendant):
     paths = attendant.get("/openapi.json").json()["paths"]
     allowed = set()
     for path, methods in paths.items():
@@ -46,6 +46,11 @@ def test_attendant_only_pauses_and_marks_sold_out(attendant):
         ("get", "/api/panel/menu"),
         ("put", "/api/panel/menu/items/{id}/sold-out"),
         ("put", "/api/panel/menu/options/{id}/sold-out"),
+        ("get", "/api/panel/orders"),
+        ("post", "/api/panel/orders/{id}/accept"),
+        ("post", "/api/panel/orders/{id}/refuse"),
+        ("post", "/api/panel/orders/{id}/ready"),
+        ("post", "/api/panel/orders/{id}/deliver"),
     }
 
 

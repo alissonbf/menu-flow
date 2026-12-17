@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { call, type Role, type User } from './api'
-import { Dialog, ErrorText, Field, useAction } from './ui'
+import { Dialog, ErrorText, Field, useAction } from '../shared/ui'
 
 const ROLES: Record<Role, string> = { owner: 'Dono', attendant: 'Atendente' }
 

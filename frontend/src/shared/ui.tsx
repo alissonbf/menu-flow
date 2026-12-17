@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { PanelError } from './api'
+import './shared.css'
+import { RequestError } from './http'
 import { parseMoney } from './format'
 
 /** Executa uma ação por vez e guarda a mensagem de erro para a tela. */
@@ -17,8 +18,8 @@ export function useAction() {
       await action()
       return true
     } catch (cause) {
-      if (!(cause instanceof PanelError)) console.error(cause)
-      setError(cause instanceof PanelError ? cause.message : 'Algo deu errado. Tente de novo.')
+      if (!(cause instanceof RequestError)) console.error(cause)
+      setError(cause instanceof RequestError ? cause.message : 'Algo deu errado. Tente de novo.')
       return false
     } finally {
       running.current = false

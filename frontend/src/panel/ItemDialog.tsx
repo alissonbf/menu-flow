@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { call, PanelError, type Category, type Group, type Item } from './api'
-import { moneyInput, moved, parseMoney } from './format'
+import { call, type Category, type Group, type Item } from './api'
+import { RequestError } from '../shared/http'
+import { moneyInput, moved, parseMoney } from '../shared/format'
 import { preparePhoto } from './photo'
-import { Dialog, Field, MoneyField, MoveButtons, useAction } from './ui'
+import { Dialog, Field, MoneyField, MoveButtons, useAction } from '../shared/ui'
 
 export function ItemDialog(props: {
   item?: Item
@@ -54,8 +55,8 @@ export function ItemDialog(props: {
         if (photo) await call('PUT', `/menu/items/${saved}/photo`, photo)
         else if (photo === null) await call('DELETE', `/menu/items/${saved}/photo`)
       } catch (cause) {
-        if (!(cause instanceof PanelError)) throw cause
-        throw new PanelError(cause.status, `O item foi salvo, mas a foto não. ${cause.message}`)
+        if (!(cause instanceof RequestError)) throw cause
+        throw new RequestError(cause.status, `O item foi salvo, mas a foto não. ${cause.message}`)
       }
     })
     if (done) props.onSaved()

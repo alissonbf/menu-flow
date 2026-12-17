@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { call, type User } from './api'
-import { ErrorText, Field, useAction } from './ui'
+import { ErrorText, Field, useAction } from '../shared/ui'
 
 export function LoginPage({ onSignIn }: { onSignIn: (user: User) => void }) {
   const [login, setLogin] = useState('')
