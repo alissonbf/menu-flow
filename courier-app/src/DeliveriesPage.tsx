@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { isApp } from './api'
 import { call, type Account, type Stop } from './delivery'
 import { BackgroundGeolocation } from './location'
 import { useDeliveries } from './useDeliveries'
@@ -7,9 +8,11 @@ const REASONS = ['Cliente ausente', 'Endereço não encontrado', 'Cliente recuso
 const OTHER = 'Outro motivo'
 
 const street = (stop: Stop) => `${stop.street}, ${stop.street_number}`
-// O Android abre a escolha entre os aplicativos de mapa instalados, como Waze e Google Maps.
-const mapLink = (stop: Stop) =>
-  `geo:0,0?q=${encodeURIComponent(`${street(stop)}, ${stop.neighborhood}`)}`
+// O Android abre a escolha entre os aplicativos de mapa instalados. Na simulação, usa o mapa do site.
+const mapLink = (server: string, stop: Stop) =>
+  stop.map_point
+    ? `${server}/#/mapa/${stop.map_point.join(',')}`
+    : `geo:0,0?q=${encodeURIComponent(`${street(stop)}, ${stop.neighborhood}`)}`
 const phoneLink = (stop: Stop) => `tel:${stop.customer_phone.replace(/[^\d+]/g, '')}`
 
 function waiting(seconds: number) {
@@ -103,7 +106,7 @@ export function DeliveriesPage({ account, onSignedOut }: { account: Account; onS
               <article className="card">
                 <StopInfo stop={next} />
                 <div className="pair-buttons">
-                  <a className="btn btn-secondary" href={mapLink(next)}>
+                  <a className="btn btn-secondary" href={mapLink(account.server, next)} target="_blank" rel="noreferrer">
                     Abrir no mapa
                   </a>
                   <a className="btn btn-secondary" href={phoneLink(next)}>
@@ -200,17 +203,21 @@ export function DeliveriesPage({ account, onSignedOut }: { account: Account; onS
         )}
         {stops.length === 0 && (
           <footer>
-            <h2>Antes de sair</h2>
-            <p className="muted">
-              Nas configurações do aplicativo, permita a localização e deixe a bateria sem restrições. Na
-              rua, não feche o aplicativo pela lista de recentes.
-            </p>
-            <button
-              className="btn btn-secondary btn-block"
-              onClick={() => void BackgroundGeolocation.openSettings()}
-            >
-              Abrir configurações
-            </button>
+            {isApp && (
+              <>
+                <h2>Antes de sair</h2>
+                <p className="muted">
+                  Nas configurações do aplicativo, permita a localização e deixe a bateria sem restrições. Na
+                  rua, não feche o aplicativo pela lista de recentes.
+                </p>
+                <button
+                  className="btn btn-secondary btn-block"
+                  onClick={() => void BackgroundGeolocation.openSettings()}
+                >
+                  Abrir configurações
+                </button>
+              </>
+            )}
             <button className="btn btn-secondary btn-block" onClick={() => void signOut()}>
               Sair da conta
             </button>
@@ -240,6 +247,11 @@ export function DeliveriesPage({ account, onSignedOut }: { account: Account; onS
         {offline && !sharing?.error && (
           <p className="notice notice-danger" role="alert">
             Sem conexão com o servidor. A lista pode estar desatualizada.
+          </p>
+        )}
+        {state?.simulated_location && state.stops.length > 0 && (
+          <p className="notice notice-attention" role="status">
+            Demonstração: a sua localização é simulada.
           </p>
         )}
         {sharing?.active &&

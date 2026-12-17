@@ -9,17 +9,59 @@ restaurante e entregador em um mesmo fluxo, do cardápio até a entrega.
 
 ## Preparar
 
-Requer Python 3.12, Node.js 24 e Docker.
+Requer [uv](https://docs.astral.sh/uv/), que cria o ambiente virtual e instala o
+Python 3.12 se faltar, e Node.js 24. Só esta etapa usa a internet:
+
+```bash
+cd backend
+uv sync
+uv run python -m app.download_map
+cd ../frontend
+npm ci
+npm run build
+cd ../courier-app
+npm ci
+npm run build:web
+```
+
+`app.download_map` baixa o mapa de São Paulo, cerca de 100 MB, para
+`backend/data/map/`. Rode de novo quando quiser atualizá-lo.
+
+## Demonstração sem internet
+
+Na pasta `backend`:
+
+```bash
+uv run --offline python -m app.demo
+```
+
+Não precisa de Docker nem de PostgreSQL. Na primeira vez, cria um banco SQLite em
+`backend/data/demo.sqlite3` com cardápio, equipe e pedidos fictícios. O terminal
+mostra os endereços, entre eles o de um pedido na rua, para ver o mapa.
+
+| Tela | Endereço | Usuários |
+| --- | --- | --- |
+| Cardápio | http://localhost:8000 | não precisa |
+| Painel | http://localhost:8000/#/painel | `helena` (dona) ou `lucas` (atendente) |
+| Entregador | http://localhost:8000/entregador/ | `marcos` ou `rita` |
+
+A senha de todos é `demonstracao`. O pagamento e a localização são simulados: o
+entregador anda sozinho pelas ruas até o endereço de cada parada. Ele conhece só
+a região central, do Pacaembu à Vila Mariana e de Pinheiros à Liberdade.
+
+- `--reset` apaga a demonstração e recria os dados.
+- `--port 8001` muda a porta.
+- `--host 0.0.0.0` aceita celulares da mesma rede Wi-Fi, que também pode estar sem
+  internet. Como a senha é pública, use só em rede confiável.
+
+## Usar com PostgreSQL
+
+Requer Docker. Na raiz do repositório e depois na pasta `backend`:
 
 ```bash
 docker compose up -d --wait
 cd backend
-python3 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt
-.venv/bin/alembic upgrade head
-cd ../frontend
-npm ci
-npm run build
+uv run alembic upgrade head
 ```
 
 O `compose.yaml` é só para desenvolvimento: o banco aceita conexões apenas deste
@@ -27,18 +69,21 @@ computador, na porta 5433, com uma senha pública. Para usar outro banco, defina
 `MENU_FLOW_DATABASE_URL`, no formato
 `postgresql+psycopg://usuario:senha@servidor/banco`.
 
+As migrações são só do PostgreSQL. O SQLite trava o banco inteiro a cada pedido:
+serve à demonstração, não a um restaurante de verdade.
+
 ## Painel do restaurante
 
 Crie o primeiro acesso de dono, na pasta `backend`:
 
 ```bash
-.venv/bin/python -m app.create_owner
+uv run python -m app.create_owner
 ```
 
 Rode o servidor, também na pasta `backend`:
 
 ```bash
-MENU_FLOW_SIMULATED_PAYMENT=1 .venv/bin/uvicorn app.main:app --port 8000
+MENU_FLOW_SIMULATED_PAYMENT=1 uv run uvicorn app.main:app --port 8000
 ```
 
 O painel abre em http://localhost:8000/#/painel. Os outros acessos são criados
@@ -92,9 +137,11 @@ trafega aberta na rede.
 O aplicativo só envia a localização durante a saída e para sozinho na última
 parada. O servidor guarda apenas a posição mais recente e a apaga no fim.
 
-O mapa usa as imagens públicas do OpenStreetMap, sem chave nem custo. Elas são
-para uso leve: com muitos acessos, contrate um servidor de mapas e troque o
-endereço em `frontend/src/shared/LiveMap.tsx`.
+O mapa vem do próprio servidor, baixado por `app.download_map`, e não depende da
+internet. Os dados são do OpenStreetMap; mantenha o crédito no canto do mapa.
+
+Para simular o entregador fora da demonstração, rode o servidor com
+`MENU_FLOW_SIMULATED_LOCATION=1`. Sem ela, vale o GPS do aplicativo.
 
 O aviso de pedido novo aparece com o aplicativo aberto ou durante uma saída. Com
 ele fechado, o Android não avisa: isso exigiria um serviço de notificações, ainda
@@ -117,7 +164,7 @@ Este teste não usa o banco de dados.
 Na pasta `backend`:
 
 ```bash
-.venv/bin/uvicorn app.main:app --port 8000
+uv run uvicorn app.main:app --port 8000
 ```
 
 A página abre em http://localhost:8000/#/teste.
@@ -134,7 +181,7 @@ mkdir -p .certs && openssl req -x509 -newkey rsa:2048 -nodes -days 30 -keyout .c
 ```
 
 ```bash
-.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile .certs/key.pem --ssl-certfile .certs/cert.pem
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8443 --ssl-keyfile .certs/key.pem --ssl-certfile .certs/cert.pem
 ```
 
 Abra `https://IP_DO_COMPUTADOR:8443/#/teste` no celular e aceite o aviso de certificado.
@@ -159,7 +206,7 @@ Ctrl+C ao terminar.
 2. Copie o link de acompanhamento e abra-o em outro aparelho.
 3. Toque em **Iniciar envio**, permita a localização e faça um trajeto de pelo
    menos 20 minutos.
-4. No caminho, anote a hora em que você abrir o Waze, receber uma ligação,
+4. No caminho, anote a hora em que você abrir outro aplicativo, receber uma ligação,
    apagar a tela ou perder o sinal.
 5. Toque em **Encerrar** e veja o resultado na página de acompanhamento.
 
@@ -178,6 +225,8 @@ Para gerar o APK são necessários o JDK 21 e o SDK do Android, com as variávei
 npm ci && npm run build && cd android && ./gradlew assembleDebug
 ```
 
+Depois do primeiro build, `./gradlew --offline assembleDebug` dispensa a internet.
+
 O arquivo fica em `android/app/build/outputs/apk/debug/app-debug.apk`. Esta é
 uma versão de teste: aceita servidor sem HTTPS, o que só deve ser usado em rede
 confiável.
@@ -185,7 +234,7 @@ confiável.
 Para usar na mesma rede Wi-Fi, rode o servidor na pasta `backend`:
 
 ```bash
-.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
 No aplicativo, toque em **Testar a localização** e informe `IP_DO_COMPUTADOR:8000`. Para acompanhar na rua, informe
@@ -208,18 +257,24 @@ Testes do backend, na pasta `backend`, com o banco rodando. Eles usam um banco
 próprio, `menuflow_test`, recriado a cada execução:
 
 ```bash
-.venv/bin/python -m pytest
+uv run python -m pytest
+```
+
+Os mesmos testes em SQLite, sem o Docker:
+
+```bash
+MENU_FLOW_TEST_DATABASE_URL=sqlite:// uv run python -m pytest
 ```
 
 Depois de mudar `app/models.py`, crie a migração, revise o arquivo gerado e
 aplique-a:
 
 ```bash
-.venv/bin/alembic revision --autogenerate -m "O que mudou"
+uv run alembic revision --autogenerate -m "O que mudou"
 ```
 
 ```bash
-.venv/bin/alembic upgrade head
+uv run alembic upgrade head
 ```
 
 Frontend com recarga automática, na pasta `frontend`, com o backend rodando:
@@ -227,3 +282,8 @@ Frontend com recarga automática, na pasta `frontend`, com o backend rodando:
 ```bash
 npm run dev
 ```
+
+## Licença
+
+MIT. As fontes, as bibliotecas e os dados do mapa têm licenças próprias, listadas
+em [LICENCAS-DE-TERCEIROS.md](LICENCAS-DE-TERCEIROS.md).

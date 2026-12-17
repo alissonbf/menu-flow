@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Marcador de entrega com o losango da gelosia, do design system. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FDFDF9"
+        android:pathData="M54,82 L35,56 A23,23 0 1,1 73,56 Z" />
+    <path
+        android:fillColor="#A9492A"
+        android:pathData="M54,30 L67,43 L54,56 L41,43 Z" />
+    <path
+        android:fillColor="#E5AB2E"
+        android:pathData="M54,37 L60,43 L54,49 L48,43 Z" />
+</vector>

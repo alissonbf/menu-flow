@@ -6,8 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 
-from app.main import run_deadlines
+from app.main import run_job
 from app.models import Order
+from app.orders import cancel_overdue
 
 keys = count(1)
 
@@ -308,10 +309,10 @@ def test_steps_cannot_be_skipped(customer, shop, attendant):
 def test_unanswered_order_is_canceled_without_any_screen(customer, shop, sessions, db):
     url = create_paid(customer, shop)
     age(db, paid_at=9.9)
-    run_deadlines(sessions)
+    run_job(sessions, cancel_overdue)
     assert customer.get(url).json()["status"] == "paid"
     age(db, paid_at=10)
-    run_deadlines(sessions)
+    run_job(sessions, cancel_overdue)
     db.expire_all()
     order = db.scalar(select(Order))
     assert (order.cancel_reason, order.refunded_cents) == ("no_answer", order.total_cents)
@@ -338,7 +339,7 @@ def test_accepted_order_does_not_expire(customer, shop, attendant, sessions, db)
     url = create_paid(customer, shop)
     attendant.post(f"/api/panel/orders/{panel_orders(attendant)['active'][0]['id']}/accept")
     age(db, paid_at=60, created_at=61)
-    run_deadlines(sessions)
+    run_job(sessions, cancel_overdue)
     assert customer.get(url).json()["status"] == "preparing"
 
 

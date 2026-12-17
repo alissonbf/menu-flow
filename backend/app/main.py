@@ -4,6 +4,7 @@ import io
 import logging
 import os
 import time
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
@@ -14,15 +15,18 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session, sessionmaker
 
 from . import customer, delivery
-from .db import session_factory
+from .db import lock_sqlite, session_factory
 from .orders import cancel_overdue
 from .panel import access, menu, orders, settings, summary
 from .report import summarize
 from .security import AttemptLimiter
+from .simulation import STEP_SECONDS, Simulation
 from .store import LimitReached, LocationTest, Store
+from .streets import MAP_DIR, load_streets
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = BACKEND_DIR.parent / "frontend" / "dist"
+COURIER_DIST = BACKEND_DIR.parent / "courier-app" / "dist"
 DEADLINE_CHECK_SECONDS = 5
 
 logger = logging.getLogger("uvicorn.error")
@@ -69,40 +73,58 @@ def now_ms() -> int:
     return int(time.time() * 1000)
 
 
-def run_deadlines(sessions: sessionmaker[Session]) -> None:
+def run_job(sessions: sessionmaker[Session], job: Callable[[Session], object]) -> None:
     with sessions() as db:
-        cancel_overdue(db)
+        lock_sqlite(db)
+        job(db)
+
+
+async def repeat(seconds: int, job: Callable[[Session], object], app: FastAPI, failure: str) -> None:
+    failing = False
+    while True:
+        try:
+            await asyncio.to_thread(run_job, app.state.sessions, job)
+            failing = False
+        except Exception:
+            # Sem banco, o teste de localização continua; avisa uma vez por queda.
+            if not failing:
+                logger.exception(failure)
+            failing = True
+        await asyncio.sleep(seconds)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Cancela os pedidos vencidos mesmo sem nenhuma tela aberta."""
-
-    async def watch() -> None:
-        failing = False
-        while True:
-            try:
-                await asyncio.to_thread(run_deadlines, app.state.sessions)
-                failing = False
-            except Exception:
-                # Sem banco, o teste de localização continua; avisa uma vez por queda.
-                if not failing:
-                    logger.exception("Falha ao conferir os prazos dos pedidos")
-                failing = True
-            await asyncio.sleep(DEADLINE_CHECK_SECONDS)
-
-    task = asyncio.create_task(watch())
+    """Cancela os pedidos vencidos e move o entregador simulado, mesmo sem nenhuma tela aberta."""
+    tasks = [
+        asyncio.create_task(
+            repeat(DEADLINE_CHECK_SECONDS, cancel_overdue, app, "Falha ao conferir os prazos dos pedidos")
+        )
+    ]
+    if app.state.simulated_location:
+        simulation = Simulation(app.state.simulated_location)
+        tasks.append(
+            asyncio.create_task(
+                repeat(STEP_SECONDS, simulation.step, app, "Falha ao simular o entregador")
+            )
+        )
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
 
 
 def create_app(
     data_dir: Path,
     sessions: sessionmaker[Session] | None = None,
     simulated_payment: bool = False,
+    simulated_location: bool = False,
 ) -> FastAPI:
     app = FastAPI(title="menu-flow", lifespan=lifespan)
     app.state.simulated_payment = simulated_payment
+    # As ruas por onde o entregador simulado anda, ou nada com o GPS de verdade.
+    app.state.simulated_location = load_streets() if simulated_location else None
+    if simulated_location and app.state.simulated_location is None:
+        logger.warning("Sem o mapa, a localização não é simulada. Rode: python -m app.download_map")
     app.state.sessions = sessions or session_factory()
     app.state.attempts = AttemptLimiter()
     for module in (access, settings, menu, orders, summary):
@@ -184,6 +206,9 @@ def create_app(
             headers={"Content-Disposition": 'attachment; filename="teste-localizacao.csv"'},
         )
 
+    app.mount("/map", StaticFiles(directory=MAP_DIR, check_dir=False))
+    if COURIER_DIST.is_dir():
+        app.mount("/entregador", StaticFiles(directory=COURIER_DIST, html=True))
     if FRONTEND_DIST.is_dir():
         app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True))
     return app
@@ -193,4 +218,5 @@ app = create_app(
     Path(os.environ.get("MENU_FLOW_DATA_DIR", BACKEND_DIR / "data")),
     # Só para desenvolvimento: qualquer pessoa marca o próprio pedido como pago.
     simulated_payment=os.environ.get("MENU_FLOW_SIMULATED_PAYMENT") == "1",
+    simulated_location=os.environ.get("MENU_FLOW_SIMULATED_LOCATION") == "1",
 )

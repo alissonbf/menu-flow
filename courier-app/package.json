@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build && cap sync android"
+    "build": "npm run build:web && cap sync android",
+    "build:web": "tsc --noEmit && vite build"
   },
   "dependencies": {
     "@capacitor-community/background-geolocation": "^2.0.0",
