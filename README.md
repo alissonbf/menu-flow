@@ -3,8 +3,50 @@
 Aplicação web de entregas para um único restaurante. Conecta cliente,
 restaurante e entregador em um mesmo fluxo, do cardápio até a entrega.
 
-> Projeto em fase inicial. Por enquanto, o repositório contém só o protótipo do
-> teste de localização: uma página web e um aplicativo Android.
+> Projeto em fase inicial. Já existem o painel do restaurante, com acessos,
+> cardápio e configurações, e o protótipo do teste de localização. O pedido do
+> cliente, o Pix e a entrega ainda não foram construídos.
+
+## Preparar
+
+Requer Python 3.12, Node.js 24 e Docker.
+
+```bash
+docker compose up -d --wait
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/alembic upgrade head
+cd ../frontend
+npm ci
+npm run build
+```
+
+O `compose.yaml` é só para desenvolvimento: o banco aceita conexões apenas deste
+computador, na porta 5433, com uma senha pública. Para usar outro banco, defina
+`MENU_FLOW_DATABASE_URL`, no formato
+`postgresql+psycopg://usuario:senha@servidor/banco`.
+
+## Painel do restaurante
+
+Crie o primeiro acesso de dono, na pasta `backend`:
+
+```bash
+.venv/bin/python -m app.create_owner
+```
+
+Rode o servidor, também na pasta `backend`:
+
+```bash
+.venv/bin/uvicorn app.main:app --port 8000
+```
+
+O painel abre em http://localhost:8000/#/painel. Os outros acessos são criados
+na aba Equipe. O atendente pausa os pedidos e marca itens esgotados; só o dono
+muda o cardápio, as configurações e a equipe.
+
+Fora do computador local, use o painel somente por HTTPS: sem ele, a senha
+trafega aberta na rede.
 
 ## Teste de localização
 
@@ -12,18 +54,7 @@ Verifica se o navegador do celular consegue enviar a posição do entregador
 durante uma entrega inteira, com a tela ligada. O resultado mostra as
 interrupções, a precisão do GPS, os atrasos de envio e o gasto de bateria.
 
-### Preparar
-
-Requer Python 3.12 e Node.js 24.
-
-```bash
-cd backend
-python3 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt
-cd ../frontend
-npm ci
-npm run build
-```
+Este teste não usa o banco de dados.
 
 ### Rodar
 
@@ -110,10 +141,22 @@ localização de uma pessoa: apague-os quando não precisar mais.
 
 ## Desenvolvimento
 
-Testes do backend, na pasta `backend`:
+Testes do backend, na pasta `backend`, com o banco rodando. Eles usam um banco
+próprio, `menuflow_test`, recriado a cada execução:
 
 ```bash
 .venv/bin/python -m pytest
+```
+
+Depois de mudar `app/models.py`, crie a migração, revise o arquivo gerado e
+aplique-a:
+
+```bash
+.venv/bin/alembic revision --autogenerate -m "O que mudou"
+```
+
+```bash
+.venv/bin/alembic upgrade head
 ```
 
 Frontend com recarga automática, na pasta `frontend`, com o backend rodando:

@@ -1,0 +1,185 @@
+"""Tabelas do produto. Valores em dinheiro são inteiros, em centavos."""
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    LargeBinary,
+    MetaData,
+    String,
+    func,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, deferred, mapped_column, relationship
+
+OWNER = "owner"
+ATTENDANT = "attendant"
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(column_0_label)s",
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+
+
+class User(Base):
+    __tablename__ = "users"
+    __table_args__ = (CheckConstraint("role IN ('owner', 'attendant')", name="role"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    login: Mapped[str] = mapped_column(String(40), unique=True)
+    role: Mapped[str] = mapped_column(String(20))
+    password_hash: Mapped[str] = mapped_column(String(200))
+    active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+
+    # Guarda só o resumo do token: quem ler o banco não consegue usar a sessão.
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    user: Mapped[User] = relationship()
+
+
+class Restaurant(Base):
+    """Linha única: o sistema atende um só restaurante."""
+
+    __tablename__ = "restaurant"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="single_row"),
+        CheckConstraint("delivery_fee_cents >= 0", name="delivery_fee"),
+        CheckConstraint("minimum_order_cents >= 0", name="minimum_order"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False, default=1)
+    name: Mapped[str] = mapped_column(String(80), default="")
+    phone: Mapped[str] = mapped_column(String(20), default="")
+    timezone: Mapped[str] = mapped_column(String(40), default="America/Sao_Paulo")
+    # Nulo enquanto o dono não define; zero significa entrega grátis.
+    delivery_fee_cents: Mapped[int | None]
+    minimum_order_cents: Mapped[int] = mapped_column(default=0)
+    paused: Mapped[bool] = mapped_column(default=False)
+
+
+class OpeningHours(Base):
+    """Período de funcionamento, em minutos desde a meia-noite.
+
+    Se o fechamento não vier depois da abertura, ele cai no dia seguinte.
+    """
+
+    __tablename__ = "opening_hours"
+    __table_args__ = (
+        CheckConstraint("weekday BETWEEN 0 AND 6", name="weekday"),
+        CheckConstraint("opens BETWEEN 0 AND 1439", name="opens"),
+        CheckConstraint("closes BETWEEN 0 AND 1439", name="closes"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    weekday: Mapped[int]  # 0 = segunda-feira
+    opens: Mapped[int]
+    closes: Mapped[int]
+
+
+class Neighborhood(Base):
+    __tablename__ = "neighborhoods"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    # Nome sem acentos nem maiúsculas, para não cadastrar o mesmo bairro duas vezes.
+    name_key: Mapped[str] = mapped_column(String(200), unique=True)
+
+
+class Category(Base):
+    __tablename__ = "categories"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    position: Mapped[int]
+    items: Mapped[list["Item"]] = relationship(
+        order_by="Item.position, Item.id", back_populates="category"
+    )
+
+
+class ItemOptionGroup(Base):
+    __tablename__ = "item_option_groups"
+
+    item_id: Mapped[int] = mapped_column(
+        ForeignKey("items.id", ondelete="CASCADE"), primary_key=True
+    )
+    group_id: Mapped[int] = mapped_column(
+        ForeignKey("option_groups.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    position: Mapped[int]
+
+
+class Item(Base):
+    __tablename__ = "items"
+    __table_args__ = (CheckConstraint("price_cents >= 0", name="price"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(String(500), default="")
+    price_cents: Mapped[int]
+    visible: Mapped[bool] = mapped_column(default=True)
+    sold_out: Mapped[bool] = mapped_column(default=False)
+    position: Mapped[int]
+    photo_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("photos.id", ondelete="SET NULL")
+    )
+    category: Mapped[Category] = relationship(back_populates="items")
+    group_links: Mapped[list[ItemOptionGroup]] = relationship(
+        order_by=ItemOptionGroup.position, cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class Photo(Base):
+    __tablename__ = "photos"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    content_type: Mapped[str] = mapped_column(String(20))
+    data: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+
+
+class OptionGroup(Base):
+    """Grupo de opções, como "Tamanho" ou "Adicionais". Pode servir a vários itens."""
+
+    __tablename__ = "option_groups"
+    __table_args__ = (
+        CheckConstraint("min_choices >= 0 AND max_choices >= 1", name="choices"),
+        CheckConstraint("min_choices <= max_choices", name="choices_order"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    min_choices: Mapped[int]
+    max_choices: Mapped[int]
+    options: Mapped[list["Option"]] = relationship(
+        order_by="Option.position", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class Option(Base):
+    __tablename__ = "options"
+    __table_args__ = (CheckConstraint("price_cents >= 0", name="price"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_id: Mapped[int] = mapped_column(
+        ForeignKey("option_groups.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(80))
+    price_cents: Mapped[int] = mapped_column(default=0)  # somado ao preço do item
+    sold_out: Mapped[bool] = mapped_column(default=False)
+    position: Mapped[int]

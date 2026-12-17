@@ -8,8 +8,12 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
+from sqlalchemy.orm import Session, sessionmaker
 
+from .db import session_factory
+from .panel import access, menu, settings
 from .report import summarize
+from .security import AttemptLimiter
 from .store import LimitReached, LocationTest, Store
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -57,8 +61,14 @@ def now_ms() -> int:
     return int(time.time() * 1000)
 
 
-def create_app(data_dir: Path) -> FastAPI:
-    app = FastAPI(title="menu-flow: teste de localização")
+def create_app(data_dir: Path, sessions: sessionmaker[Session] | None = None) -> FastAPI:
+    app = FastAPI(title="menu-flow")
+    app.state.sessions = sessions or session_factory()
+    app.state.attempts = AttemptLimiter()
+    for module in (access, settings, menu):
+        app.include_router(module.router, prefix="/api/panel")
+    app.include_router(menu.public_router)
+
     store = Store(data_dir)
 
     def viewer_test(token: str) -> LocationTest:

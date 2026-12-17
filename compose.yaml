@@ -1,0 +1,19 @@
+# Banco para desenvolvimento. A senha é pública: nunca use esta configuração em produção.
+services:
+  db:
+    image: postgres:18-trixie
+    environment:
+      POSTGRES_USER: menuflow
+      POSTGRES_PASSWORD: menuflow
+      POSTGRES_DB: menuflow
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U menuflow -h 127.0.0.1"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  db:
