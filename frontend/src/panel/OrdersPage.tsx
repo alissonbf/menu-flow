@@ -3,8 +3,9 @@ import { formatMoney, moneyInput, parseMoney } from '../shared/format'
 import { Countdown, orderAddress, OrderLines } from '../shared/OrderLines'
 import { Button, Dialog, ErrorText, Field, MoneyField, Notice, useAction } from '../shared/ui'
 import { call, type Orders, type PanelOrder } from './api'
+import { PrintTicket } from './PrintTicket'
 
-const CANCELED = {
+export const CANCELED = {
   customer: 'Cancelado pelo cliente',
   refused: 'Recusado',
   no_answer: 'Cancelado por falta de resposta',
@@ -105,6 +106,7 @@ export function OrdersPage(props: { orders: Orders | null; isOwner: boolean; onC
       {courier}
       <div className="tools">
         {next}
+        <PrintTicket order={order} />
         {refundButton(order)}
         {isOwner && more(order, 'cancel', 'Cancelar')}
       </div>
@@ -258,7 +260,7 @@ const DIALOG = {
 }
 
 /** Recusa, cancelamento ou estorno: os três devolvem dinheiro ao cliente. */
-function ActionDialog(props: {
+export function ActionDialog(props: {
   action: Action
   order: PanelOrder
   busy: boolean

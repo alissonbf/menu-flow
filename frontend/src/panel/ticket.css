@@ -1,0 +1,17 @@
+/* Comanda: cabe em bobina de 80 mm e também sai em folha comum. */
+.ticket { display: none; }
+
+@media print {
+  @page { margin: 4mm; }
+  body:has(> .ticket) { background: none; }
+  body:has(> .ticket) > :not(.ticket) { display: none; }
+  .ticket { display: block; max-width: 72mm; font-size: 12pt; line-height: 1.3; color: black; overflow-wrap: anywhere; }
+  .ticket h1 { margin: 0; font-family: inherit; font-size: 20pt; font-weight: 700; }
+  .ticket p { margin: 2mm 0; }
+  .ticket ul { margin: 0; padding: 0; border-block: 1px dashed black; list-style: none; }
+  .ticket li { padding: 2mm 0; break-inside: avoid; }
+  .ticket li + li { border-top: 1px dotted black; }
+  .ticket li strong { font-size: 14pt; }
+  /* Impressora térmica não tem cor: a observação se destaca pela moldura. */
+  .ticket-note { margin-top: 1mm; padding: 1mm; border: 2px solid black; font-weight: 700; }
+}
