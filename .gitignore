@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Dados dos testes: contem localizacao de pessoas, nunca versionar
+backend/data/
+
+# Certificado local de teste
+backend/.certs/
+
+.env
