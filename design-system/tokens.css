@@ -96,6 +96,7 @@
   --space-6: 40px;
   --radius-sm: 4px;
   --radius-md: 6px;
+  --page-width: 640px;
   --control-height: 44px; /* menor área confortável para o dedo */
   --control-height-lg: 54px;
 
@@ -104,4 +105,5 @@
    * É a assinatura do tema. Uma faixa por tela, nunca atrás de texto.
    */
   --gelosia: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='14'%3E%3Crect width='24' height='14' fill='%23a9492a'/%3E%3Cpath d='M6 2l5 5-5 5-5-5zM18 2l5 5-5 5-5-5z' fill='%23143a2e'/%3E%3Cpath d='M0 .5h24M0 13.5h24' stroke='%23d98e6c'/%3E%3C/svg%3E");
+  --lattice: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M16 7l9 9-9 9-9-9z' fill='%23143a2e' fill-opacity='.09'/%3E%3C/svg%3E");
 }

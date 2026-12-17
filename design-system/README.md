@@ -27,7 +27,8 @@ ficam em `frontend/src/shared/ui.tsx`. O `courier-app` usa as classes direto.
   em Alegreya Sans, inclusive preços.
 - **Botões**: uma ação principal por grupo. O texto diz o que acontece.
 - **Gelosia**: a faixa de tijolos é a assinatura do tema. Uma por tela, abaixo do
-  cabeçalho, nunca atrás de texto.
+  cabeçalho, nunca atrás de texto. A treliça clara (`--lattice`) ocupa o lugar da
+  foto que falta.
 - **Toque**: nenhum botão ou campo com menos de 44 px de altura.
 
 ## Mudar uma cor

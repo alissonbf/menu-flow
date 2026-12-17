@@ -20,7 +20,8 @@ dl { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--s
 dt { color: var(--color-text-muted); }
 dd { margin: 0; font-weight: 700; text-align: right; }
 
-.page { max-width: 640px; margin: 0 auto; padding: var(--space-5) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom)); }
+.page { max-width: var(--page-width); margin: 0 auto; padding: var(--space-5) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom)); }
+.wide { --page-width: 960px; }
 .page > :first-child { margin-top: 0; }
 .muted { font-size: var(--text-sm); color: var(--color-text-muted); }
 .link-text { font-size: var(--text-sm); overflow-wrap: anywhere; }
@@ -94,7 +95,7 @@ dialog h2 { margin: 0 0 var(--space-4); }
 
 /* Cabeçalho das telas do cliente e do entregador */
 .masthead { padding-top: env(safe-area-inset-top); color: var(--color-on-header-muted); background: var(--color-header); }
-.masthead > div { max-width: 640px; margin: 0 auto; padding: var(--space-5) var(--space-4); }
+.masthead > div { max-width: var(--page-width); margin: 0 auto; padding: var(--space-5) var(--space-4); }
 .masthead h1 { margin: 0; font-size: var(--text-2xl); color: var(--color-on-header); }
 .masthead a { color: inherit; }
 .masthead :focus-visible { outline-color: var(--color-attention); }

@@ -31,14 +31,14 @@ export function MenuView(props: {
 
   return (
     <>
-      <Masthead title={restaurant.name || 'Cardápio'}>
+      <Masthead wide title={restaurant.name || 'Cardápio'}>
         {!closed &&
           `Entrega ${restaurant.delivery_fee_cents ? formatMoney(restaurant.delivery_fee_cents) : 'grátis'}`}
         {!closed &&
           restaurant.minimum_order_cents > 0 &&
           ` · Pedido mínimo ${formatMoney(restaurant.minimum_order_cents)}`}
       </Masthead>
-      <main className="page shop">
+      <main className="page wide shop">
         {closed && <Notice tone="attention">{closed}</Notice>}
         {order && (
           <p>
@@ -49,11 +49,11 @@ export function MenuView(props: {
         {menu.categories.map((category) => (
           <section key={category.id}>
             <h2>{category.name}</h2>
-            <ul className="menu">
+            <ul className={category.items.some((item) => item.photo_url) ? 'menu with-photos' : 'menu'}>
               {category.items.map((item) => (
                 <li key={item.id}>
                   <button className="item" disabled={!item.available} onClick={() => setChosen(item)}>
-                    <span className="grow">
+                    <span className="about">
                       <strong>{item.name}</strong>
                       {item.description && <span className="muted">{item.description}</span>}
                       <span className="price">
@@ -61,7 +61,9 @@ export function MenuView(props: {
                         {!item.available && <Tag tone="attention">Esgotado</Tag>}
                       </span>
                     </span>
-                    {item.photo_url && <img src={item.photo_url} alt="" loading="lazy" />}
+                    <span className="item-photo">
+                      {item.photo_url && <img src={item.photo_url} alt="" loading="lazy" />}
+                    </span>
                   </button>
                 </li>
               ))}

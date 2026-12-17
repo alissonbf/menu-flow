@@ -30,9 +30,9 @@ export function Tag({ tone = 'neutral', children }: { tone?: 'neutral' | 'attent
 }
 
 /** Topo das telas do cliente, com a faixa de gelosia. */
-export function Masthead({ title, children }: { title: string; children?: ReactNode }) {
+export function Masthead({ title, wide, children }: { title: string; wide?: boolean; children?: ReactNode }) {
   return (
-    <header className="masthead">
+    <header className={wide ? 'masthead wide' : 'masthead'}>
       <div>
         <h1>{title}</h1>
         {children}
