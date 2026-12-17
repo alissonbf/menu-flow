@@ -45,6 +45,13 @@ O painel abre em http://localhost:8000/#/painel. Os outros acessos são criados
 na aba Equipe. O atendente cuida dos pedidos, pausa o restaurante e marca itens
 esgotados; só o dono muda o cardápio, as configurações e a equipe.
 
+**Imprimir**, nos pedidos aceitos, abre a impressão do navegador com a comanda,
+que cabe em bobina de 80 mm ou em folha comum.
+
+A aba **Resumo**, só do dono, mostra os pedidos pagos, as taxas, os estornos e o
+saldo de cada dia, no fuso do restaurante. O estorno conta no dia em que foi
+feito. É por ela que se estorna um pedido encerrado há mais de 12 horas.
+
 Deixe o painel aberto durante o funcionamento: ele toca enquanto houver pedido
 sem resposta. O navegador só libera o som depois de um clique na página.
 

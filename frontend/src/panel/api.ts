@@ -81,6 +81,26 @@ export interface Orders {
   finished: PanelOrder[]
 }
 
+export interface Summary {
+  day: string
+  today: string
+  order_count: number
+  canceled_count: number
+  items_cents: number
+  delivery_fees_cents: number
+  received_cents: number
+  refunded_cents: number
+  net_cents: number
+  orders: PanelOrder[]
+  refunds_of_other_days: {
+    order_number: number
+    paid_at: string
+    amount_cents: number
+    reason: string
+    by: string | null
+  }[]
+}
+
 export const signedOut = new EventTarget()
 
 export async function call<T = void>(method: string, path: string, body?: unknown): Promise<T> {

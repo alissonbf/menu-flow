@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from . import customer
 from .db import session_factory
 from .orders import cancel_overdue
-from .panel import access, menu, orders, settings
+from .panel import access, menu, orders, settings, summary
 from .report import summarize
 from .security import AttemptLimiter
 from .store import LimitReached, LocationTest, Store
@@ -105,7 +105,7 @@ def create_app(
     app.state.simulated_payment = simulated_payment
     app.state.sessions = sessions or session_factory()
     app.state.attempts = AttemptLimiter()
-    for module in (access, settings, menu, orders):
+    for module in (access, settings, menu, orders, summary):
         app.include_router(module.router, prefix="/api/panel")
     app.include_router(menu.public_router)
     app.include_router(customer.router)

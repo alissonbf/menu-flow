@@ -7,6 +7,7 @@ import { OptionsPage } from './OptionsPage'
 import { OrdersPage } from './OrdersPage'
 import { PasswordDialog } from './PasswordDialog'
 import { SettingsPage } from './SettingsPage'
+import { SummaryPage } from './SummaryPage'
 import { TeamPage } from './TeamPage'
 import { useOrders } from './useOrders'
 import { Button, ErrorText, Notice, type Tone, useAction } from '../shared/ui'
@@ -95,6 +96,7 @@ function Panel(props: { user: User; page: string | undefined; onSignOut: () => v
     { id: 'opcoes', label: 'Opções' },
     ...(isOwner
       ? [
+          { id: 'resumo', label: 'Resumo' },
           { id: 'restaurante', label: 'Restaurante' },
           { id: 'equipe', label: 'Equipe' },
         ]
@@ -173,6 +175,7 @@ function Panel(props: { user: User; page: string | undefined; onSignOut: () => v
         {current === 'pedidos' && <OrdersPage orders={orders} isOwner={isOwner} onChange={reload} />}
         {current === 'cardapio' && <MenuPage isOwner={isOwner} onChange={refresh} />}
         {current === 'opcoes' && <OptionsPage isOwner={isOwner} />}
+        {current === 'resumo' && <SummaryPage />}
         {current === 'restaurante' && settings && (
           <SettingsPage settings={settings} onChange={setSettings} />
         )}
