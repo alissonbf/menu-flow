@@ -1,5 +1,5 @@
 import { ApiError, request } from './api'
-import { geoErrorText, LocationWatcher, type Location } from './location'
+import { createWatcher, geoErrorText, type Fix } from './location'
 
 const POSITION_EVERY_MS = 5_000
 const BATCH_SIZE = 200
@@ -61,7 +61,7 @@ export class Tracker {
   }
 
   private queue: TrackerEvent[]
-  private readonly watcher = new LocationWatcher(
+  private readonly watcher = createWatcher(
     (location) => this.receive(location),
     (code, message) => this.fail(code, message),
   )
@@ -122,7 +122,7 @@ export class Tracker {
     void this.flush()
   }
 
-  private receive(location: Location) {
+  private receive(location: Fix) {
     const now = Date.now()
     const fixAt = Math.min(location.time ?? now, now)
     this.update({ fixAt, accuracy: location.accuracy, geoError: null })

@@ -37,7 +37,7 @@ O mesmo código roda de dois jeitos. Quem escolhe é a variável de ambiente
 | --- | --- | --- |
 | Banco | PostgreSQL | SQLite, com dados de teste |
 | Mapa | OpenStreetMap, pela internet | São Paulo, guardado no servidor |
-| Localização | GPS do aplicativo | simulada |
+| Localização | GPS do aplicativo ou do navegador | simulada |
 | Pagamento | `MENU_FLOW_SIMULATED_PAYMENT` | simulado |
 
 O site e o aplicativo não mudam: eles seguem o que o servidor informa. **Não ligue
@@ -154,6 +154,10 @@ trafega aberta na rede.
 
 O aplicativo só envia a localização durante a saída e para sozinho na última
 parada. O servidor guarda apenas a posição mais recente e a apaga no fim.
+
+O entregador também pode usar o navegador, em `/entregador/`. Ali o envio só
+funciona com a página aberta e a tela ligada e, fora do próprio computador, exige
+HTTPS. Para entregas de verdade, prefira o aplicativo.
 
 Os dados do mapa são do OpenStreetMap, nas duas versões; mantenha o crédito no
 canto do mapa.

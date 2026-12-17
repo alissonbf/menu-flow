@@ -1,5 +1,5 @@
 import { ApiError, request } from './api'
-import { geoErrorText, LocationWatcher, type Location } from './location'
+import { createWatcher, geoErrorText, type Fix } from './location'
 
 const POSITION_EVERY_MS = 5_000
 
@@ -51,7 +51,7 @@ export class LocationSharing {
   state: SharingState = { active: false, lastSentAt: null, error: null }
   private sending = false
   private lastTryAt = 0
-  private readonly watcher = new LocationWatcher(
+  private readonly watcher = createWatcher(
     (location) => void this.send(location),
     (code, message) => this.update({ error: geoErrorText(code, message) }),
   )
@@ -84,7 +84,7 @@ export class LocationSharing {
     this.onChange(this.state)
   }
 
-  private async send(location: Location) {
+  private async send(location: Fix) {
     const now = Date.now()
     if (this.sending || now - this.lastTryAt < POSITION_EVERY_MS - 500) return
     this.sending = true

@@ -264,7 +264,8 @@ export function DeliveriesPage({ account, onSignedOut }: { account: Account; onS
             </div>
           ) : (
             <p className={`notice notice-${sharing.lastSentAt ? 'success' : 'attention'}`} role="status">
-              {sharing.lastSentAt ? 'Enviando a sua localização' : 'Procurando a sua localização…'}
+              {sharing.lastSentAt ? 'Enviando a sua localização.' : 'Procurando a sua localização…'}
+              {!isApp && ' Deixe esta página aberta e a tela ligada.'}
             </p>
           ))}
         {error && !closing && (
