@@ -1,10 +1,10 @@
-"""Demonstração completa, sem internet nem PostgreSQL: python -m app.demo
+"""Dados de teste da versão offline, e o atalho para rodá-la: python -m app.demo
 
-Usa um banco SQLite próprio, criado na primeira vez com dados fictícios, e simula
-o pagamento e a localização do entregador.
+O atalho liga MENU_FLOW_OFFLINE, mostra os endereços e inicia o servidor.
 """
 
 import argparse
+import os
 import secrets
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -14,7 +14,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .db import create_tables, session_factory
-from .main import BACKEND_DIR, create_app
 from .models import (
     ATTENDANT,
     COURIER,
@@ -43,7 +42,7 @@ from .panel.settings import name_key
 from .security import hash_password
 
 IMAGES = Path(__file__).parent / "demo_images"
-DATABASE = BACKEND_DIR / "data" / "demo.sqlite3"
+DATABASE = Path(__file__).resolve().parent.parent / "data" / "demo.sqlite3"
 # Pública de propósito: estes acessos só existem na demonstração.
 PASSWORD = "demonstracao"
 FEE = 890
@@ -254,7 +253,7 @@ def fill(sessions: sessionmaker[Session]) -> None:
         add_orders(db, team)
 
 
-def prepare(database: Path, reset: bool) -> sessionmaker[Session]:
+def prepare(database: Path, reset: bool = False) -> sessionmaker[Session]:
     database.parent.mkdir(parents=True, exist_ok=True)
     if reset:
         for suffix in ("", "-wal", "-shm"):
@@ -290,10 +289,10 @@ def main() -> None:
         print(f"Pedido na rua, com mapa: {site}/#/pedido/{token}")
     print(f"Senha de todos: {PASSWORD}\n")
 
-    app = create_app(
-        BACKEND_DIR / "data", sessions, simulated_payment=True, simulated_location=True
-    )
-    uvicorn.run(app, host=options.host, port=options.port)
+    sessions.kw["bind"].dispose()
+
+    os.environ["MENU_FLOW_OFFLINE"] = "1"
+    uvicorn.run("app.main:app", host=options.host, port=options.port)
 
 
 if __name__ == "__main__":

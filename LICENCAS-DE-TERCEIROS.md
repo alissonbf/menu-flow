@@ -17,9 +17,12 @@ padrões do tema e o QR Code foram feitos para o projeto. O som de pedido novo �
 gerado pelo próprio navegador. Restaurante, pessoas, telefones e bancos são
 inventados.
 
-## Mapa, baixado na instalação
+## Mapa
 
-`app.download_map` grava em `backend/data/map/`, fora do repositório:
+Na versão online, as imagens vêm dos servidores do OpenStreetMap, que têm uma
+[política de uso](https://operations.osmfoundation.org/policies/tiles/). Na
+offline, `app.download_map` grava o mapa em `backend/data/map/`, fora do
+repositório:
 
 - Dados: © colaboradores do OpenStreetMap, licença
   [ODbL](https://www.openstreetmap.org/copyright). **O crédito no canto do mapa é

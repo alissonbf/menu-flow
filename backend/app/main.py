@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import customer, delivery
+from . import customer, delivery, demo
 from .db import lock_sqlite, session_factory
 from .orders import cancel_overdue
 from .panel import access, menu, orders, settings, summary
@@ -118,6 +118,7 @@ def create_app(
     sessions: sessionmaker[Session] | None = None,
     simulated_payment: bool = False,
     simulated_location: bool = False,
+    local_map: bool = False,
 ) -> FastAPI:
     app = FastAPI(title="menu-flow", lifespan=lifespan)
     app.state.simulated_payment = simulated_payment
@@ -132,6 +133,10 @@ def create_app(
     app.include_router(menu.public_router)
     app.include_router(customer.router)
     app.include_router(delivery.router)
+
+    @app.get("/api/features")
+    def features():
+        return {"local_map": local_map}
 
     store = Store(data_dir)
 
@@ -206,7 +211,8 @@ def create_app(
             headers={"Content-Disposition": 'attachment; filename="teste-localizacao.csv"'},
         )
 
-    app.mount("/map", StaticFiles(directory=MAP_DIR, check_dir=False))
+    if local_map:
+        app.mount("/map", StaticFiles(directory=MAP_DIR, check_dir=False))
     if COURIER_DIST.is_dir():
         app.mount("/entregador", StaticFiles(directory=COURIER_DIST, html=True))
     if FRONTEND_DIST.is_dir():
@@ -214,9 +220,21 @@ def create_app(
     return app
 
 
-app = create_app(
-    Path(os.environ.get("MENU_FLOW_DATA_DIR", BACKEND_DIR / "data")),
-    # Só para desenvolvimento: qualquer pessoa marca o próprio pedido como pago.
-    simulated_payment=os.environ.get("MENU_FLOW_SIMULATED_PAYMENT") == "1",
-    simulated_location=os.environ.get("MENU_FLOW_SIMULATED_LOCATION") == "1",
-)
+def flag(name: str) -> bool:
+    return os.environ.get(name) == "1"
+
+
+def app_from_environment() -> FastAPI:
+    """MENU_FLOW_OFFLINE escolhe a versão: com ela, nada depende da internet nem do PostgreSQL."""
+    offline = flag("MENU_FLOW_OFFLINE")
+    return create_app(
+        Path(os.environ.get("MENU_FLOW_DATA_DIR", BACKEND_DIR / "data")),
+        demo.prepare(demo.DATABASE) if offline else None,
+        # Só para desenvolvimento: qualquer pessoa marca o próprio pedido como pago.
+        simulated_payment=offline or flag("MENU_FLOW_SIMULATED_PAYMENT"),
+        simulated_location=offline or flag("MENU_FLOW_SIMULATED_LOCATION"),
+        local_map=offline,
+    )
+
+
+app = app_from_environment()

@@ -25,15 +25,33 @@ npm run build:web
 ```
 
 `app.download_map` baixa o mapa de São Paulo, cerca de 100 MB, para
-`backend/data/map/`. Rode de novo quando quiser atualizá-lo.
+`backend/data/map/`. Só a versão offline precisa dele. Rode de novo quando quiser
+atualizá-lo.
 
-## Demonstração sem internet
+## Duas versões, uma chave
+
+O mesmo código roda de dois jeitos. Quem escolhe é a variável de ambiente
+`MENU_FLOW_OFFLINE`, lida quando o servidor inicia:
+
+| | Desligada (padrão) | `MENU_FLOW_OFFLINE=1` |
+| --- | --- | --- |
+| Banco | PostgreSQL | SQLite, com dados de teste |
+| Mapa | OpenStreetMap, pela internet | São Paulo, guardado no servidor |
+| Localização | GPS do aplicativo | simulada |
+| Pagamento | `MENU_FLOW_SIMULATED_PAYMENT` | simulado |
+
+O site e o aplicativo não mudam: eles seguem o que o servidor informa. **Não ligue
+a chave em um restaurante de verdade**: as senhas de teste são públicas.
+
+## Versão offline
 
 Na pasta `backend`:
 
 ```bash
 uv run --offline python -m app.demo
 ```
+
+O comando liga `MENU_FLOW_OFFLINE` e mostra os endereços e os usuários.
 
 Não precisa de Docker nem de PostgreSQL. Na primeira vez, cria um banco SQLite em
 `backend/data/demo.sqlite3` com cardápio, equipe e pedidos fictícios. O terminal
@@ -54,7 +72,7 @@ a região central, do Pacaembu à Vila Mariana e de Pinheiros à Liberdade.
 - `--host 0.0.0.0` aceita celulares da mesma rede Wi-Fi, que também pode estar sem
   internet. Como a senha é pública, use só em rede confiável.
 
-## Usar com PostgreSQL
+## Versão online, com PostgreSQL
 
 Requer Docker. Na raiz do repositório e depois na pasta `backend`:
 
@@ -137,11 +155,11 @@ trafega aberta na rede.
 O aplicativo só envia a localização durante a saída e para sozinho na última
 parada. O servidor guarda apenas a posição mais recente e a apaga no fim.
 
-O mapa vem do próprio servidor, baixado por `app.download_map`, e não depende da
-internet. Os dados são do OpenStreetMap; mantenha o crédito no canto do mapa.
+Os dados do mapa são do OpenStreetMap, nas duas versões; mantenha o crédito no
+canto do mapa.
 
-Para simular o entregador fora da demonstração, rode o servidor com
-`MENU_FLOW_SIMULATED_LOCATION=1`. Sem ela, vale o GPS do aplicativo.
+Para simular o entregador com o PostgreSQL, rode o servidor com
+`MENU_FLOW_SIMULATED_LOCATION=1`, depois de baixar o mapa.
 
 O aviso de pedido novo aparece com o aplicativo aberto ou durante uma saída. Com
 ele fechado, o Android não avisa: isso exigiria um serviço de notificações, ainda
