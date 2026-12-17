@@ -11,6 +11,7 @@ que não foi feito para o projeto. Todas as licenças permitem uso comercial.
 | `design-system/fonts/alegreya-sans-*` | The Alegreya Sans Project Authors | SIL OFL 1.1, em `alegreya-sans-OFL.txt` |
 | `courier-app/android/gradlew`, `gradlew.bat` e `gradle/wrapper/` | Autores do Gradle | Apache 2.0 |
 | Estrutura de `courier-app/android/`, criada pelo Capacitor | Drifty Co. | MIT |
+| `backend/app/map_center.zip`, mapa do centro de São Paulo | colaboradores do OpenStreetMap; montagem do Protomaps | ODbL 1.0, em `LICENCA.txt` dentro do zip |
 
 As ilustrações dos pratos (`backend/app/demo_images/`), o ícone do aplicativo, os
 padrões do tema e o QR Code foram feitos para o projeto. O som de pedido novo é
@@ -21,8 +22,8 @@ inventados.
 
 Na versão online, as imagens vêm dos servidores do OpenStreetMap, que têm uma
 [política de uso](https://operations.osmfoundation.org/policies/tiles/). Na
-offline, `app.download_map` grava o mapa em `backend/data/map/`, fora do
-repositório:
+offline, o servidor usa a região central, que vem no repositório, ou a cidade
+inteira, que `app.download_map` grava em `backend/data/map/`:
 
 - Dados: © colaboradores do OpenStreetMap, licença
   [ODbL](https://www.openstreetmap.org/copyright). **O crédito no canto do mapa é

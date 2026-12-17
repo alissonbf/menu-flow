@@ -22,7 +22,7 @@ from .report import summarize
 from .security import AttemptLimiter
 from .simulation import STEP_SECONDS, Simulation
 from .store import LimitReached, LocationTest, Store
-from .streets import MAP_DIR, load_streets
+from .streets import MAP_DIR, load_streets, unpack_center
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = BACKEND_DIR.parent / "frontend" / "dist"
@@ -227,6 +227,8 @@ def flag(name: str) -> bool:
 def app_from_environment() -> FastAPI:
     """MENU_FLOW_OFFLINE escolhe a versão: com ela, nada depende da internet nem do PostgreSQL."""
     offline = flag("MENU_FLOW_OFFLINE")
+    if offline:
+        unpack_center()
     return create_app(
         Path(os.environ.get("MENU_FLOW_DATA_DIR", BACKEND_DIR / "data")),
         demo.prepare(demo.DATABASE) if offline else None,

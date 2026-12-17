@@ -15,7 +15,6 @@ Python 3.12 se faltar, e Node.js 24. Só esta etapa usa a internet:
 ```bash
 cd backend
 uv sync
-uv run python -m app.download_map
 cd ../frontend
 npm ci
 npm run build
@@ -24,9 +23,13 @@ npm ci
 npm run build:web
 ```
 
-`app.download_map` baixa o mapa de São Paulo, cerca de 100 MB, para
-`backend/data/map/`. Só a versão offline precisa dele. Rode de novo quando quiser
-atualizá-lo.
+O repositório já traz o mapa da região central de São Paulo, que basta para a versão
+offline. Para ter a cidade inteira, baixe cerca de 100 MB para `backend/data/map/`,
+na pasta `backend`:
+
+```bash
+uv run python -m app.download_map
+```
 
 ## Duas versões, uma chave
 
@@ -36,7 +39,7 @@ O mesmo código roda de dois jeitos. Quem escolhe é a variável de ambiente
 | | Desligada (padrão) | `MENU_FLOW_OFFLINE=1` |
 | --- | --- | --- |
 | Banco | PostgreSQL | SQLite, com dados de teste |
-| Mapa | OpenStreetMap, pela internet | São Paulo, guardado no servidor |
+| Mapa | OpenStreetMap, pela internet | centro de São Paulo, guardado no servidor |
 | Localização | GPS do aplicativo ou do navegador | simulada |
 | Pagamento | `MENU_FLOW_SIMULATED_PAYMENT` | simulado |
 
@@ -53,8 +56,10 @@ uv run --offline python -m app.demo
 
 O comando liga `MENU_FLOW_OFFLINE` e mostra os endereços e os usuários.
 
-Não precisa de Docker nem de PostgreSQL. Na primeira vez, cria um banco SQLite em
-`backend/data/demo.sqlite3` com cardápio, equipe e pedidos fictícios. O terminal
+Não precisa de Docker, de PostgreSQL nem de cadastrar nada. O repositório já traz
+um banco SQLite pronto, `backend/app/demo.sqlite3`, com cardápio, equipe e pedidos
+fictícios. Na primeira vez, ele é copiado para `backend/data/demo.sqlite3`, com as
+datas ajustadas para hoje; é nessa cópia que as mudanças ficam. O terminal
 mostra os endereços, entre eles o de um pedido na rua, para ver o mapa.
 
 | Tela | Endereço | Usuários |
@@ -67,7 +72,7 @@ A senha de todos é `demonstracao`. O pagamento e a localização são simulados
 entregador anda sozinho pelas ruas até o endereço de cada parada. Ele conhece só
 a região central, do Pacaembu à Vila Mariana e de Pinheiros à Liberdade.
 
-- `--reset` apaga a demonstração e recria os dados.
+- `--reset` descarta as mudanças e volta aos dados originais.
 - `--port 8001` muda a porta.
 - `--host 0.0.0.0` aceita celulares da mesma rede Wi-Fi, que também pode estar sem
   internet. Como a senha é pública, use só em rede confiável.
@@ -163,7 +168,7 @@ Os dados do mapa são do OpenStreetMap, nas duas versões; mantenha o crédito n
 canto do mapa.
 
 Para simular o entregador com o PostgreSQL, rode o servidor com
-`MENU_FLOW_SIMULATED_LOCATION=1`, depois de baixar o mapa.
+`MENU_FLOW_SIMULATED_LOCATION=1`, depois de baixar o mapa com `app.download_map`.
 
 O aviso de pedido novo aparece com o aplicativo aberto ou durante uma saída. Com
 ele fechado, o Android não avisa: isso exigiria um serviço de notificações, ainda
@@ -297,6 +302,18 @@ uv run alembic revision --autogenerate -m "O que mudou"
 
 ```bash
 uv run alembic upgrade head
+```
+
+Refaça também o banco de teste da versão offline, e inclua o arquivo no commit:
+
+```bash
+uv run python -m app.demo --save-test-data
+```
+
+Para atualizar o mapa do repositório, baixe a cidade inteira e recorte o centro:
+
+```bash
+uv run python -m app.download_map && uv run python -m app.download_map --save-center
 ```
 
 Frontend com recarga automática, na pasta `frontend`, com o backend rodando:

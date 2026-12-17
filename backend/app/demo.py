@@ -6,11 +6,16 @@ O atalho liga MENU_FLOW_OFFLINE, mostra os endereços e inicia o servidor.
 import argparse
 import os
 import secrets
+import shutil
+import sqlite3
+import time
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import uvicorn
-from sqlalchemy import select
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from .db import create_tables, session_factory
@@ -23,6 +28,7 @@ from .models import (
     PAID,
     PREPARING,
     READY,
+    Base,
     Category,
     Item,
     ItemOptionGroup,
@@ -36,12 +42,15 @@ from .models import (
     Restaurant,
     Trip,
     User,
+    UtcDateTime,
 )
 from .orders import add_refund
 from .panel.settings import name_key
 from .security import hash_password
 
 IMAGES = Path(__file__).parent / "demo_images"
+# Banco pronto, no repositório, e a cópia em uso, fora dele.
+TEST_DATA = Path(__file__).parent / "demo.sqlite3"
 DATABASE = Path(__file__).resolve().parent.parent / "data" / "demo.sqlite3"
 # Pública de propósito: estes acessos só existem na demonstração.
 PASSWORD = "demonstracao"
@@ -253,17 +262,56 @@ def fill(sessions: sessionmaker[Session]) -> None:
         add_orders(db, team)
 
 
+def save_test_data(target: Path = TEST_DATA) -> None:
+    """Refaz o arquivo do repositório. Rode depois de mudar os modelos ou os dados acima."""
+    with TemporaryDirectory() as folder:
+        path = Path(folder) / "demo.sqlite3"
+        sessions = session_factory(f"sqlite:///{path}")
+        fill(sessions)
+        sessions.kw["bind"].dispose()
+        with closing(sqlite3.connect(path, isolation_level=None)) as db:
+            # A hora em que foi feito, para move_dates saber quanto avançar.
+            db.execute(f"PRAGMA user_version = {int(time.time())}")
+            # Um arquivo só, sem os auxiliares -wal e -shm.
+            db.execute("PRAGMA journal_mode = DELETE")
+            db.execute("VACUUM")
+        shutil.copyfile(path, target)
+
+
+def move_dates(sessions: sessionmaker[Session]) -> None:
+    """Traz as datas para agora: senão os pedidos em andamento estariam vencidos."""
+    with sessions.begin() as db:
+        made_at = db.scalar(text("PRAGMA user_version"))
+        age = timedelta(seconds=int(time.time()) - made_at)
+        for table in Base.metadata.sorted_tables:
+            dates = [column for column in table.columns if isinstance(column.type, UtcDateTime)]
+            if not dates:
+                continue
+            [key] = table.primary_key.columns
+            for row in db.execute(select(key, *dates)).all():
+                moved = {
+                    column.name: value + age
+                    for column, value in zip(dates, row[1:], strict=True)
+                    if value is not None
+                }
+                if moved:
+                    db.execute(update(table).where(key == row[0]).values(moved))
+
+
 def prepare(database: Path, reset: bool = False) -> sessionmaker[Session]:
+    """Abre o banco da demonstração. Na primeira vez, copia o que vem no repositório."""
     database.parent.mkdir(parents=True, exist_ok=True)
     if reset:
         for suffix in ("", "-wal", "-shm"):
             database.with_name(database.name + suffix).unlink(missing_ok=True)
     new = not database.exists()
+    if new:
+        shutil.copyfile(TEST_DATA, database)
     sessions = session_factory(f"sqlite:///{database}")
     if new:
         # Se algo falhar no meio, a próxima vez não encontra um banco incompleto.
         try:
-            fill(sessions)
+            move_dates(sessions)
         except BaseException:
             sessions.kw["bind"].dispose()
             database.unlink(missing_ok=True)
@@ -273,10 +321,17 @@ def prepare(database: Path, reset: bool = False) -> sessionmaker[Session]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Demonstração do menu-flow, sem internet.")
-    parser.add_argument("--reset", action="store_true", help="recria os dados de teste")
+    parser.add_argument("--reset", action="store_true", help="volta aos dados de teste originais")
+    parser.add_argument(
+        "--save-test-data", action="store_true", help="refaz o arquivo de dados do repositório"
+    )
     parser.add_argument("--host", default="127.0.0.1", help="0.0.0.0 aceita celulares da mesma rede")
     parser.add_argument("--port", type=int, default=8000)
     options = parser.parse_args()
+    if options.save_test_data:
+        save_test_data()
+        print(f"Dados de teste gravados em {TEST_DATA}")
+        return
 
     sessions = prepare(DATABASE, options.reset)
     with sessions() as db:

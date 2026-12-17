@@ -1,12 +1,21 @@
+import gzip
+import json
+import shutil
+import sqlite3
+from contextlib import closing
+from zipfile import ZipFile
+
 import pytest
 from conftest import sign_in
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 
 from app import demo as demo_data
+from app import streets
+from app.db import create_tables, session_factory
 from app.demo import PASSWORD, prepare
 from app.main import app_from_environment, create_app
-from app.models import Restaurant, User
+from app.models import PAID, Order, Restaurant, User
 
 
 @pytest.fixture(scope="module")
@@ -60,6 +69,34 @@ def test_data_stays_until_a_reset(tmp_path):
     sessions.kw["bind"].dispose()
 
 
+def schema(path):
+    with closing(sqlite3.connect(path)) as db:
+        return set(db.execute("SELECT name, sql FROM sqlite_master"))
+
+
+def test_repository_file_matches_the_models(tmp_path):
+    sessions = session_factory(f"sqlite:///{tmp_path / 'novo.sqlite3'}")
+    create_tables(sessions)
+    sessions.kw["bind"].dispose()
+    message = "Rode: uv run python -m app.demo --save-test-data"
+    assert schema(demo_data.TEST_DATA) == schema(tmp_path / "novo.sqlite3"), message
+
+
+def test_dates_are_moved_to_now(tmp_path, monkeypatch):
+    old = tmp_path / "antigo.sqlite3"
+    shutil.copyfile(demo_data.TEST_DATA, old)
+    with closing(sqlite3.connect(old)) as db:
+        made_at = db.execute("PRAGMA user_version").fetchone()[0]
+    # Como se o projeto fosse clonado um ano depois.
+    monkeypatch.setattr(demo_data.time, "time", lambda: made_at + 365 * 86_400)
+    sessions = prepare(tmp_path / "demo.sqlite3")
+    with sessions() as db:
+        waiting = db.scalar(select(Order).where(Order.status == PAID))
+        age = waiting.paid_at.timestamp() - made_at
+    sessions.kw["bind"].dispose()
+    assert abs(age - 365 * 86_400) < 60
+
+
 FLAGS = ("MENU_FLOW_OFFLINE", "MENU_FLOW_SIMULATED_PAYMENT", "MENU_FLOW_SIMULATED_LOCATION")
 
 
@@ -88,7 +125,7 @@ def test_flag_off_is_the_online_version(environment, tmp_path):
 
 def test_flag_on_is_the_offline_version(environment, tmp_path):
     environment.setenv("MENU_FLOW_OFFLINE", "1")
-    # O conteúdo das ruas depende do mapa baixado, que não está no repositório.
+    environment.setattr("app.main.unpack_center", lambda: None)
     environment.setattr("app.main.load_streets", lambda: "ruas")
     app = app_from_environment()
     assert engine_of(app).dialect.name == "sqlite"
@@ -97,3 +134,27 @@ def test_flag_on_is_the_offline_version(environment, tmp_path):
     assert client.get("/api/features").json() == {"local_map": True}
     assert client.get("/api/menu").json()["restaurant"]["status"] == "open"
     engine_of(app).dispose()
+
+
+def test_center_map_is_ready_after_a_clone(monkeypatch, tmp_path):
+    folder = tmp_path / "map"
+    monkeypatch.setattr(streets, "MAP_DIR", folder)
+    monkeypatch.setattr(streets, "MAP_FILE", folder / streets.MAP_FILE.name)
+    monkeypatch.setattr(streets, "STREETS_FILE", folder / streets.STREETS_FILE.name)
+    streets.unpack_center()
+    found = streets.Streets(json.loads(gzip.decompress(streets.STREETS_FILE.read_bytes())))
+    for _, _, neighborhood, street, _, _ in demo_data.PEOPLE.values():
+        assert found.find(street, neighborhood), street
+    for name in demo_data.NEIGHBORHOODS:
+        assert found.find("", name), name
+
+    # Um mapa já baixado não é trocado.
+    streets.MAP_FILE.write_bytes(b"cidade inteira")
+    streets.unpack_center()
+    assert streets.MAP_FILE.read_bytes() == b"cidade inteira"
+
+
+def test_center_map_carries_its_license():
+    with ZipFile(streets.CENTER_MAP) as center:
+        notice = center.read("LICENCA.txt").decode()
+    assert "OpenStreetMap" in notice and "ODbL" in notice

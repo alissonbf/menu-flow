@@ -4,14 +4,18 @@ import gzip
 import heapq
 import json
 import math
+import shutil
 import unicodedata
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
+from zipfile import ZipFile
 
 MAP_DIR = Path(__file__).resolve().parent.parent / "data" / "map"
 MAP_FILE = MAP_DIR / "sao-paulo.pmtiles"
 STREETS_FILE = MAP_DIR / "streets.json.gz"
+# Só a região central, para a versão offline funcionar logo depois do clone.
+CENTER_MAP = Path(__file__).parent / "map_center.zip"
 
 Point = tuple[float, float]  # latitude e longitude
 
@@ -76,6 +80,19 @@ class Streets:
         while path[-1] in previous:
             path.append(previous[path[-1]])
         return [self.points[id] for id in reversed(path)]
+
+
+def unpack_center() -> None:
+    """Sem um mapa baixado, usa o da região central, que vem no repositório."""
+    if MAP_FILE.is_file() and STREETS_FILE.is_file():
+        return
+    MAP_DIR.mkdir(parents=True, exist_ok=True)
+    with ZipFile(CENTER_MAP) as center:
+        for file in (MAP_FILE, STREETS_FILE):
+            partial = file.with_suffix(".part")
+            with center.open(file.name) as source, partial.open("wb") as target:
+                shutil.copyfileobj(source, target)
+            partial.replace(file)
 
 
 @lru_cache(maxsize=1)

@@ -1,9 +1,11 @@
-"""Baixa o mapa de São Paulo para usar sem internet: python -m app.download_map
+"""Baixa o mapa de São Paulo inteira para usar sem internet: python -m app.download_map
 
 Os dados são do OpenStreetMap (licença ODbL), no formato do Protomaps. Eles ficam
-em data/map, fora do repositório. Rode de novo para atualizar.
+em data/map, fora do repositório. Rode de novo para atualizar. O repositório só traz
+a região central, refeita a partir do mapa baixado com --save-center.
 """
 
+import argparse
 import gzip
 import json
 import math
@@ -12,22 +14,42 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import httpx
 import mapbox_vector_tile
+from pmtiles.reader import MmapSource, Reader
 from pmtiles.tile import deserialize_directory, deserialize_header, find_tile, zxy_to_tileid
 from pmtiles.writer import Writer
 
-from .streets import MAP_DIR, MAP_FILE, STREETS_FILE
+from .streets import CENTER_MAP, MAP_DIR, MAP_FILE, STREETS_FILE
 
 SOURCE = "https://build.protomaps.com/{day:%Y%m%d}.pmtiles"
 # Oeste, sul, leste, norte.
 MAP_AREA = (-46.83, -23.80, -46.36, -23.40)
-# Só aqui o entregador simulado sabe andar.
+# Região central: só aqui o entregador simulado sabe andar, e só ela vem no repositório.
 STREETS_AREA = (-46.72, -23.63, -46.61, -23.52)
 MAX_ZOOM = 15
 EXTENT = 4096  # divisões de cada lado de um quadrado do mapa
 WORLD = EXTENT * 2**MAX_ZOOM
+CENTER_NOTICE = """Mapa da regiao central de Sao Paulo, usado na versao offline do menu-flow.
+
+Contem dados do OpenStreetMap, (c) colaboradores do OpenStreetMap, disponiveis sob a
+Open Database License (ODbL) 1.0:
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+- sao-paulo.pmtiles: recorte, sem outras mudancas, do mapa montado pelo Protomaps
+  (https://protomaps.com) com dados do OpenStreetMap e do Natural Earth (dominio
+  publico).
+- streets.json.gz: pontos, ligacoes e nomes das ruas, extraidos desse mapa.
+
+Os dois arquivos continuam sob a ODbL, e nao sob a licenca MIT do codigo. Quem usar
+o mapa deve mostrar o credito ao OpenStreetMap; quem distribuir os dados deve manter
+este aviso e a mesma licenca.
+"""
 
 
 def tile_at(lng: float, lat: float, zoom: int) -> tuple[int, int]:
@@ -89,9 +111,9 @@ class Source:
         return None
 
 
-def save_map(source: Source, tiles: dict[tuple, bytes]) -> None:
-    west, south, east, north = (round(value * 1e7) for value in MAP_AREA)
-    header = source.header | {
+def save_map(target: Path, area: tuple, header: dict, metadata: dict, tiles: dict[tuple, bytes]) -> None:
+    west, south, east, north = (round(value * 1e7) for value in area)
+    header = header | {
         "max_zoom": MAX_ZOOM,
         "min_lon_e7": west,
         "min_lat_e7": south,
@@ -101,13 +123,29 @@ def save_map(source: Source, tiles: dict[tuple, bytes]) -> None:
         "center_lon_e7": (west + east) // 2,
         "center_lat_e7": (south + north) // 2,
     }
-    partial = MAP_FILE.with_suffix(".part")
+    partial = target.with_suffix(".part")
     with partial.open("wb") as file:
         writer = Writer(file)
         for tile in sorted(tiles, key=lambda tile: zxy_to_tileid(*tile)):
             writer.write_tile(zxy_to_tileid(*tile), tiles[tile])
-        writer.finalize(header, source.metadata)
-    partial.replace(MAP_FILE)
+        writer.finalize(header, metadata)
+    partial.replace(target)
+
+
+def save_center() -> None:
+    """Refaz o arquivo do repositório com a parte central do mapa já baixado."""
+    with MAP_FILE.open("rb") as file, TemporaryDirectory() as folder:
+        reader = Reader(MmapSource(file))
+        wanted = [tile for zoom in range(MAX_ZOOM + 1) for tile in tiles_in(STREETS_AREA, zoom)]
+        tiles = {tile: data for tile in wanted if (data := reader.get(*tile))}
+        center = Path(folder) / MAP_FILE.name
+        metadata = reader.metadata() | {"name": "menu-flow: centro de São Paulo"}
+        save_map(center, STREETS_AREA, reader.header(), metadata, tiles)
+        with ZipFile(CENTER_MAP, "w", ZIP_DEFLATED) as output:
+            output.writestr("LICENCA.txt", CENTER_NOTICE)
+            output.write(center, MAP_FILE.name)
+            output.write(STREETS_FILE, STREETS_FILE.name)
+    print(f"Região central salva em {CENTER_MAP} ({CENTER_MAP.stat().st_size / 1e6:.0f} MB).")
 
 
 def clip(a: tuple, b: tuple) -> tuple | None:
@@ -237,6 +275,15 @@ def largest_group(near: dict[tuple, set]) -> set:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Baixa o mapa de São Paulo inteira.")
+    parser.add_argument(
+        "--save-center",
+        action="store_true",
+        help="só refaz o arquivo do repositório, com o mapa já baixado",
+    )
+    if parser.parse_args().save_center:
+        save_center()
+        return
     MAP_DIR.mkdir(parents=True, exist_ok=True)
     with httpx.Client(timeout=60, follow_redirects=True) as client:
         source = Source(client)
@@ -249,7 +296,7 @@ def main() -> None:
                     tiles[tile] = data
                 if len(tiles) % 250 == 0:
                     print(f"  {len(tiles)} de {len(wanted)}", flush=True)
-        save_map(source, tiles)
+        save_map(MAP_FILE, MAP_AREA, source.header, source.metadata, tiles)
     save_streets(tiles)
     print(f"Mapa salvo em {MAP_FILE} ({MAP_FILE.stat().st_size / 1e6:.0f} MB).")
 
