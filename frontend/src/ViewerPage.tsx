@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError, request, type Summary, type View } from './api'
 
 const POLL_MS = 3_000
+const ENDED_POLL_MS = 30_000 // o entregador ainda pode iniciar de novo
 const STALE_SECONDS = 20
 
 function duration(seconds: number | null) {
@@ -12,8 +13,8 @@ function duration(seconds: number | null) {
   return minutes > 0 ? `${minutes} min ${seconds % 60} s` : `${seconds} s`
 }
 
-function percent(value: number | null) {
-  return value === null ? 'não informada' : `${Math.round(value * 100)}%`
+function percent(value: number) {
+  return `${Math.round(value * 100)}%`
 }
 
 function LiveMap({ position }: { position: View['position'] }) {
@@ -81,7 +82,9 @@ function Report({ summary }: { summary: Summary }) {
         <dd>{summary.geo_errors}</dd>
         <dt>Bateria (início e fim)</dt>
         <dd>
-          {percent(summary.battery_start)} / {percent(summary.battery_end)}
+          {summary.battery_start === null || summary.battery_end === null
+            ? 'não informada'
+            : `${percent(summary.battery_start)} / ${percent(summary.battery_end)}`}
         </dd>
       </dl>
       {summary.gaps.length > 0 && (
@@ -105,11 +108,13 @@ export function ViewerPage({ token }: { token: string }) {
   useEffect(() => {
     let timer: number
     let cancelled = false
+    let delay = POLL_MS
     async function poll() {
       try {
         const next = await request<View>(`/api/viewer/${token}`)
         if (cancelled) return
         setView(next)
+        delay = next.summary.ended ? ENDED_POLL_MS : POLL_MS
         setError(null)
       } catch (cause) {
         if (cancelled) return
@@ -119,7 +124,7 @@ export function ViewerPage({ token }: { token: string }) {
         }
         setError('Sem conexão. Tentando de novo.')
       }
-      timer = window.setTimeout(poll, POLL_MS)
+      timer = window.setTimeout(poll, delay)
     }
     void poll()
     return () => {

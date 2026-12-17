@@ -4,7 +4,7 @@ Aplicação web de entregas para um único restaurante. Conecta cliente,
 restaurante e entregador em um mesmo fluxo, do cardápio até a entrega.
 
 > Projeto em fase inicial. Por enquanto, o repositório contém só o protótipo do
-> teste de localização.
+> teste de localização: uma página web e um aplicativo Android.
 
 ## Teste de localização
 
@@ -77,6 +77,31 @@ Ctrl+C ao terminar.
 
 Repita em Android e em iPhone. O iPhone não informa a carga da bateria: anote
 antes e depois.
+
+### Aplicativo Android
+
+Na web, o envio para quando a página sai da tela. O aplicativo em `courier-app`
+continua enviando com outro aplicativo aberto ou com a tela apagada.
+
+Para gerar o APK são necessários o JDK 21 e o SDK do Android, com as variáveis
+`JAVA_HOME` e `ANDROID_HOME` definidas. Na pasta `courier-app`:
+
+```bash
+npm ci && npm run build && cd android && ./gradlew assembleDebug
+```
+
+O arquivo fica em `android/app/build/outputs/apk/debug/app-debug.apk`. Esta é
+uma versão de teste: aceita servidor sem HTTPS, o que só deve ser usado em rede
+confiável.
+
+Para usar na mesma rede Wi-Fi, rode o servidor na pasta `backend`:
+
+```bash
+.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+No aplicativo, informe `IP_DO_COMPUTADOR:8000`. Para acompanhar na rua, informe
+o endereço `https://` do túnel.
 
 ### Dados
 

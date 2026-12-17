@@ -123,3 +123,10 @@ def test_summary_counts_page_reload_as_gap():
 def test_summary_counts_silence_before_stop_as_gap():
     summary = summarize([event("start", 0), tick(5_000), event("stop", 45_000)])
     assert [gap["seconds"] for gap in summary["gaps"]] == [40]
+
+
+def test_empty_response_does_not_claim_to_be_json(client):
+    # O HTTP nativo do aplicativo falha ao interpretar um JSON vazio.
+    test = client.post("/api/tests").json()
+    response = send(client, test["courier_token"], [position("evento-01", now())])
+    assert "content-type" not in response.headers

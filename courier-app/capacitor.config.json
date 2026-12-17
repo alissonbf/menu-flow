@@ -1,0 +1,8 @@
+{
+  "appId": "com.menuflow.entregador",
+  "appName": "menu-flow Entregador",
+  "webDir": "dist",
+  "android": {
+    "useLegacyBridge": true
+  }
+}

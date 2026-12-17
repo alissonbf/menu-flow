@@ -102,6 +102,7 @@ def create_app(data_dir: Path) -> FastAPI:
             store.append(test, events)
         except LimitReached:
             raise HTTPException(429, "Limite de eventos atingido")
+        return Response(status_code=204)
 
     @app.get("/api/viewer/{token}")
     def view(token: str):
