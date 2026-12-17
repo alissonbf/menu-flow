@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { formatMoney, moneyInput, parseMoney } from '../shared/format'
 import { Countdown, orderAddress, OrderLines } from '../shared/OrderLines'
-import { Button, Dialog, ErrorText, Field, MoneyField, useAction } from '../shared/ui'
+import { Button, Dialog, ErrorText, Field, MoneyField, Notice, useAction } from '../shared/ui'
 import { call, type Orders, type PanelOrder } from './api'
 
 const CANCELED = {
@@ -16,10 +16,12 @@ const time = (value: string) =>
   new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 type Action = 'refuse' | 'cancel' | 'refund'
+type Confirm = 'assign' | 'deliver'
 
 export function OrdersPage(props: { orders: Orders | null; isOwner: boolean; onChange: () => Promise<void> }) {
   const { orders, isOwner, onChange } = props
   const [open, setOpen] = useState<{ action: Action; order: PanelOrder } | null>(null)
+  const [confirming, setConfirming] = useState<{ action: Confirm; order: PanelOrder } | null>(null)
   const { busy, error, run } = useAction()
 
   const act = (order: PanelOrder, action: string, body?: unknown) =>
@@ -50,20 +52,69 @@ export function OrdersPage(props: { orders: Orders | null; isOwner: boolean; onC
       {label}
     </Button>
   )
+
+  const courierField = (order: PanelOrder) => (
+    <>
+      {order.delivery_problem && (
+        <Notice tone="attention">
+          <strong>Entrega não realizada:</strong> {order.delivery_problem}
+        </Notice>
+      )}
+      {orders.couriers.length === 0 ? (
+        <p className="muted">
+          {isOwner
+            ? 'Cadastre um entregador na aba Equipe para atribuir o pedido.'
+            : 'Peça ao dono para cadastrar um entregador.'}
+        </p>
+      ) : (
+        <Field label="Entregador">
+          <select
+            disabled={busy}
+            aria-label={`Entregador do pedido ${order.number}`}
+            value={order.courier?.id ?? ''}
+            onChange={(event) =>
+              act(order, 'assign', { courier_id: event.target.value ? Number(event.target.value) : null })
+            }
+          >
+            <option value="">Escolher…</option>
+            {orders.couriers.map((courier) => (
+              <option key={courier.id} value={courier.id}>
+                {courier.name}
+                {courier.out > 0 && ` (na rua com ${courier.out})`}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+    </>
+  )
   const refundButton = (order: PanelOrder) =>
     isOwner && order.refunded_cents < order.total_cents && more(order, 'refund', 'Estornar')
-  const accepted = (order: PanelOrder, next: ReactNode) => (
-    <div className="tools">
-      {next}
-      {refundButton(order)}
-      {isOwner && more(order, 'cancel', 'Cancelar')}
-    </div>
+  const confirm = (order: PanelOrder, action: Confirm, label: string) => (
+    <Button
+      variant="secondary"
+      disabled={busy}
+      aria-label={`${label}: pedido ${order.number}`}
+      onClick={() => setConfirming({ action, order })}
+    >
+      {label}
+    </Button>
+  )
+  const accepted = (order: PanelOrder, next: ReactNode, courier: ReactNode) => (
+    <>
+      {courier}
+      <div className="tools">
+        {next}
+        {refundButton(order)}
+        {isOwner && more(order, 'cancel', 'Cancelar')}
+      </div>
+    </>
   )
 
   return (
     <>
       <h1>Pedidos</h1>
-      {!open && <ErrorText>{error}</ErrorText>}
+      {!open && !confirming && <ErrorText>{error}</ErrorText>}
       {orders.active.length === 0 && <p className="empty">Nenhum pedido em andamento.</p>}
       <OrderList title="Novos" orders={only('paid')}>
         {(order) => (
@@ -79,10 +130,24 @@ export function OrdersPage(props: { orders: Orders | null; isOwner: boolean; onC
         )}
       </OrderList>
       <OrderList title="Em preparo" orders={only('preparing')}>
-        {(order) => accepted(order, step(order, 'ready', 'Pronto'))}
+        {(order) => accepted(order, step(order, 'ready', 'Pronto'), courierField(order))}
       </OrderList>
       <OrderList title="Prontos" orders={only('ready')}>
-        {(order) => accepted(order, step(order, 'deliver', 'Entregue'))}
+        {(order) => accepted(order, confirm(order, 'deliver', 'Marcar entregue'), courierField(order))}
+      </OrderList>
+      <OrderList title="Em entrega" orders={only('out')}>
+        {(order) =>
+          accepted(
+            order,
+            <>
+              {confirm(order, 'assign', 'Tirar do entregador')}
+              {confirm(order, 'deliver', 'Marcar entregue')}
+            </>,
+            <p>
+              Com <strong>{order.courier?.name}</strong> desde {time(order.out_at!)}
+            </p>,
+          )
+        }
       </OrderList>
 
       {orders.finished.length > 0 && (
@@ -116,6 +181,23 @@ export function OrdersPage(props: { orders: Orders | null; isOwner: boolean; onC
             if (await act(open.order, open.action, body)) setOpen(null)
           }}
         />
+      )}
+      {confirming && (
+        <Dialog
+          {...CONFIRM[confirming.action]}
+          title={`${CONFIRM[confirming.action].title}: pedido ${confirming.order.number}`}
+          closeLabel="Voltar"
+          busy={busy}
+          error={error}
+          onClose={() => setConfirming(null)}
+          onSubmit={async () => {
+            const { action, order } = confirming
+            const body = action === 'assign' ? { courier_id: null } : undefined
+            if (await act(order, action, body)) setConfirming(null)
+          }}
+        >
+          <p>{CONFIRM[confirming.action].text}</p>
+        </Dialog>
       )}
     </>
   )
@@ -154,6 +236,19 @@ function OrderList(props: {
       </div>
     </section>
   )
+}
+
+const CONFIRM = {
+  assign: {
+    title: 'Tirar do entregador',
+    submitLabel: 'Tirar do entregador',
+    text: 'O pedido volta para Prontos, e você escolhe outro entregador. Avise quem está com ele.',
+  },
+  deliver: {
+    title: 'Marcar entregue',
+    submitLabel: 'Marcar entregue',
+    text: 'Use quando o entregador não puder marcar no aplicativo. Não dá para desfazer.',
+  },
 }
 
 const DIALOG = {

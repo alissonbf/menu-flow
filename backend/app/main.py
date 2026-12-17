@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import customer
+from . import customer, delivery
 from .db import session_factory
 from .orders import cancel_overdue
 from .panel import access, menu, orders, settings
@@ -109,6 +109,7 @@ def create_app(
         app.include_router(module.router, prefix="/api/panel")
     app.include_router(menu.public_router)
     app.include_router(customer.router)
+    app.include_router(delivery.router)
 
     store = Store(data_dir)
 

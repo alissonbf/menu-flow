@@ -1,3 +1,4 @@
+import type { Position } from '../shared/LiveMap'
 import type { OrderBase } from '../shared/order'
 
 export interface MenuOption {
@@ -43,5 +44,8 @@ export interface PublicMenu {
 
 export interface CustomerOrder extends OrderBase {
   restaurant: { name: string; phone: string }
+  /** Só durante a saída do entregador. */
+  delivery: { courier: string; stops_before: number; position: Position | null } | null
+  delivery_failed: boolean
   can_simulate_payment: boolean
 }

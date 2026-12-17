@@ -1,2 +1,12 @@
 .link-text { user-select: all; }
-.btn-secondary { margin-bottom: var(--space-2); }
+.btn-block + .btn-block, form + .btn-block { margin-top: var(--space-2); }
+.address { margin: var(--space-2) 0; overflow-wrap: anywhere; }
+.address > * { display: block; }
+.address strong { font-size: var(--text-lg); line-height: 1.25; }
+.card > .muted { margin: 0 0 var(--space-3); }
+.pair-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.card details { margin: var(--space-2) 0; }
+.card summary { padding: var(--space-2) 0; cursor: pointer; }
+.card details ul { margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+.notice > p { margin: 0 0 var(--space-2); }
+footer { margin-top: var(--space-6); }

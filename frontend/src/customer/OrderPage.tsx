@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { formatMoney } from '../shared/format'
 import { RequestError, send } from '../shared/http'
 import type { OrderStatus } from '../shared/order'
@@ -9,11 +9,14 @@ import { lastOrder, rememberOrder } from './cart'
 import { CopyField } from './CopyField'
 import { PixPayment, PixReceipt } from './PixPayment'
 
+const DeliveryMap = lazy(() => import('./DeliveryMap').then((m) => ({ default: m.DeliveryMap })))
+
 const STEPS: { status: OrderStatus; label: string }[] = [
   { status: 'awaiting_payment', label: 'Pagamento' },
   { status: 'paid', label: 'Confirmação do restaurante' },
   { status: 'preparing', label: 'Em preparo' },
   { status: 'ready', label: 'Pronto para entrega' },
+  { status: 'out', label: 'Saiu para entrega' },
   { status: 'delivered', label: 'Entregue' },
 ]
 
@@ -127,6 +130,17 @@ export function OrderPage({ token }: { token: string }) {
           </ol>
         )}
 
+        {order.delivery_failed && (
+          <Notice tone="attention" role="status">
+            <strong>O entregador não conseguiu fazer a entrega.</strong>
+            <div>Ligue para o restaurante para combinar o que fazer.</div>
+          </Notice>
+        )}
+        {order.delivery && (
+          <Suspense fallback={<p>Carregando o mapa…</p>}>
+            <DeliveryMap delivery={order.delivery} />
+          </Suspense>
+        )}
         {order.status === 'awaiting_payment' && (
           <PixPayment order={order} busy={busy} onPay={() => act('/simulated-payment')} />
         )}

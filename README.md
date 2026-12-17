@@ -4,8 +4,8 @@ Aplicação web de entregas para um único restaurante. Conecta cliente,
 restaurante e entregador em um mesmo fluxo, do cardápio até a entrega.
 
 > Projeto em fase inicial. Já existem o painel do restaurante, o pedido do
-> cliente com Pix simulado e o protótipo do teste de localização. A entrega ainda
-> não foi construída.
+> cliente com Pix simulado e a entrega, com o aplicativo do entregador e o mapa
+> ao vivo.
 
 ## Preparar
 
@@ -69,6 +69,33 @@ parte, e cada estorno guarda valor, motivo, data e autor.
 
 Fora do computador local, use o painel somente por HTTPS: sem ele, a senha
 trafega aberta na rede.
+
+## Entrega
+
+1. Na aba Equipe, o dono cria um acesso do tipo **Entregador** para cada pessoa.
+2. No pedido aceito, o restaurante escolhe o entregador. Dá para trocar a qualquer
+   momento, mesmo com o pedido na rua.
+3. No aplicativo, o entregador marca os pedidos que vai levar e toca em **Sair
+   para entrega**. Ele pode mudar a ordem das paradas no caminho.
+4. O cliente vê o entregador no mapa e quantas entregas há antes da dele, sem
+   nenhum dado dos outros clientes.
+5. Cada parada termina em **Entregue** ou **Não consegui entregar**. No segundo
+   caso, o pedido volta para Prontos, com o motivo, e o restaurante decide.
+
+O aplicativo só envia a localização durante a saída e para sozinho na última
+parada. O servidor guarda apenas a posição mais recente e a apaga no fim.
+
+O mapa usa as imagens públicas do OpenStreetMap, sem chave nem custo. Elas são
+para uso leve: com muitos acessos, contrate um servidor de mapas e troque o
+endereço em `frontend/src/shared/LiveMap.tsx`.
+
+O aviso de pedido novo aparece com o aplicativo aberto ou durante uma saída. Com
+ele fechado, o Android não avisa: isso exigiria um serviço de notificações, ainda
+não incluído.
+
+Para gerar o aplicativo, veja [Aplicativo Android](#aplicativo-android). No
+endereço do restaurante, informe o do site; fora da rede local, ele precisa de
+HTTPS.
 
 ## Teste de localização
 
@@ -154,7 +181,7 @@ Para usar na mesma rede Wi-Fi, rode o servidor na pasta `backend`:
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-No aplicativo, informe `IP_DO_COMPUTADOR:8000`. Para acompanhar na rua, informe
+No aplicativo, toque em **Testar a localização** e informe `IP_DO_COMPUTADOR:8000`. Para acompanhar na rua, informe
 o endereço `https://` do túnel.
 
 ### Dados

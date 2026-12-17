@@ -7,8 +7,10 @@ from fastapi import APIRouter, Cookie, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
-from ..models import OWNER, LoginSession, User
+from ..models import COURIER, OWNER, LoginSession, Order, User
+from ..orders import ACCEPTED
 from ..security import AttemptLimiter, check_password, hash_password, hash_token, new_token
 from ..common import SESSION_COOKIE, CurrentUser, Db, Id, Name, OwnerOnly, get_or_404
 
@@ -19,7 +21,7 @@ ATTEMPTS_PER_ADDRESS = 30
 router = APIRouter()
 
 Password = Annotated[str, Field(min_length=8, max_length=128)]
-Role = Literal["owner", "attendant"]
+Role = Literal["owner", "attendant", "courier"]
 
 
 def normalize_login(value: str) -> str:
@@ -70,8 +72,8 @@ def check_attempt(request: Request, login: str) -> tuple:
     return key
 
 
-@router.post("/session")
-def sign_in(body: Credentials, request: Request, response: Response, db: Db):
+def start_session(body: Credentials, request: Request, db: Session) -> tuple[User, str]:
+    """Confere a senha e abre a sessão. Usada pelo painel e pelo aplicativo."""
     login = normalize_login(body.login)
     key = check_attempt(request, login)
     user = None
@@ -91,6 +93,15 @@ def sign_in(body: Credentials, request: Request, response: Response, db: Db):
             expires_at=now + timedelta(days=SESSION_DAYS),
         )
     )
+    return user, token
+
+
+@router.post("/session")
+def sign_in(body: Credentials, request: Request, response: Response, db: Db):
+    user, token = start_session(body, request, db)
+    if user.role == COURIER:
+        db.rollback()
+        raise HTTPException(403, "Este acesso é do aplicativo do entregador.")
     db.commit()
     response.set_cookie(
         SESSION_COOKIE,
@@ -171,12 +182,17 @@ def change_user(id: Id, body: UserChange, me: CurrentUser, db: Db):
     owners = db.scalars(
         select(User).where(User.role == OWNER, User.active).order_by(User.id).with_for_update()
     ).all()
-    user = get_or_404(db, User, id)
+    user = get_or_404(db, User, id, lock=True)
     if user.id == me.id and body.password:
         raise HTTPException(409, "Para trocar a sua senha, use Minha senha.")
     stays_owner = body.role == OWNER and body.active
     if not stays_owner and all(owner.id == user.id for owner in owners):
         raise HTTPException(409, "O restaurante precisa de pelo menos um dono ativo.")
+
+    if user.role == COURIER and not (body.role == COURIER and body.active):
+        delivering = select(Order.id).where(Order.courier_id == user.id, Order.status.in_(ACCEPTED))
+        if db.scalar(delivering.limit(1)):
+            raise HTTPException(409, "Este entregador tem pedidos. Passe-os para outro antes.")
 
     if body.password or body.role != user.role or not body.active:
         db.execute(delete(LoginSession).where(LoginSession.user_id == user.id))

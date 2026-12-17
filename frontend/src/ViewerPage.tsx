@@ -1,7 +1,6 @@
-import L from 'leaflet'
-import 'leaflet/dist/leaflet.css'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ApiError, request, type Summary, type View } from './api'
+import { LiveMap } from './shared/LiveMap'
 import { Masthead, Notice } from './shared/ui'
 
 const POLL_MS = 3_000
@@ -16,47 +15,6 @@ function duration(seconds: number | null) {
 
 function percent(value: number) {
   return `${Math.round(value * 100)}%`
-}
-
-function LiveMap({ position }: { position: View['position'] }) {
-  const container = useRef<HTMLDivElement>(null)
-  const layers = useRef<{ map: L.Map; dot: L.CircleMarker; area: L.Circle } | null>(null)
-
-  useEffect(() => {
-    const map = L.map(container.current!)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(map)
-    // O Leaflet pinta com atributos do SVG, que não aceitam var(): lê o valor do tema.
-    const theme = getComputedStyle(document.documentElement)
-    const accent = theme.getPropertyValue('--color-accent').trim()
-    const border = theme.getPropertyValue('--color-surface').trim()
-    const area = L.circle([0, 0], { radius: 0, weight: 1, color: accent })
-    const dot = L.circleMarker([0, 0], { radius: 9, color: border, fillColor: accent, fillOpacity: 1 })
-    layers.current = { map, dot, area }
-    return () => {
-      map.remove()
-      layers.current = null
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!layers.current || !position) return
-    const { map, dot, area } = layers.current
-    const point: L.LatLngTuple = [position.lat, position.lng]
-    area.setLatLng(point).setRadius(position.accuracy)
-    dot.setLatLng(point)
-    if (!map.hasLayer(dot)) {
-      map.setView(point, 16)
-      area.addTo(map)
-      dot.addTo(map)
-    } else {
-      map.panTo(point)
-    }
-  }, [position])
-
-  return <div className="map" ref={container} />
 }
 
 function Report({ summary }: { summary: Summary }) {

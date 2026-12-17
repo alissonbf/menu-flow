@@ -7,16 +7,19 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Index,
     LargeBinary,
     MetaData,
     String,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, deferred, mapped_column, relationship
 
 OWNER = "owner"
 ATTENDANT = "attendant"
+COURIER = "courier"  # só entra no aplicativo, nunca no painel
 
 
 class Base(DeclarativeBase):
@@ -33,7 +36,7 @@ class Base(DeclarativeBase):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("role IN ('owner', 'attendant')", name="role"),)
+    __table_args__ = (CheckConstraint("role IN ('owner', 'attendant', 'courier')", name="role"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(80))
@@ -191,8 +194,28 @@ AWAITING_PAYMENT = "awaiting_payment"
 PAID = "paid"  # esperando o aceite do restaurante
 PREPARING = "preparing"
 READY = "ready"
+OUT = "out"  # com o entregador, em uma saída
 DELIVERED = "delivered"
 CANCELED = "canceled"
+
+
+class Trip(Base):
+    """Saída de um entregador, com um ou mais pedidos. Termina na última parada."""
+
+    __tablename__ = "trips"
+    __table_args__ = (
+        Index("uq_trips_open", "courier_id", unique=True, postgresql_where=text("ended_at IS NULL")),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    courier_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Só a última posição, apagada no fim da saída: é dado pessoal do entregador.
+    lat: Mapped[float | None]
+    lng: Mapped[float | None]
+    accuracy: Mapped[float | None]
+    fix_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Order(Base):
@@ -201,13 +224,19 @@ class Order(Base):
     __tablename__ = "orders"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('awaiting_payment', 'paid', 'preparing', 'ready', 'delivered', 'canceled')",
+            "status IN ('awaiting_payment', 'paid', 'preparing', 'ready', 'out', 'delivered',"
+            " 'canceled')",
             name="status",
         ),
         CheckConstraint(
             "(status = 'canceled') = (cancel_reason IS NOT NULL)"
             " AND (status = 'canceled') = (canceled_at IS NOT NULL)",
             name="cancel",
+        ),
+        CheckConstraint(
+            "status <> 'out' OR (courier_id IS NOT NULL AND trip_id IS NOT NULL"
+            " AND stop IS NOT NULL)",
+            name="out",
         ),
         CheckConstraint("total_cents = subtotal_cents + delivery_fee_cents", name="total"),
         CheckConstraint("refunded_cents BETWEEN 0 AND total_cents", name="refunded"),
@@ -236,6 +265,7 @@ class Order(Base):
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     canceled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -243,7 +273,15 @@ class Order(Base):
     refusal_note: Mapped[str] = mapped_column(String(200), default="")
     # Quem aceitou ou recusou.
     answered_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
-    answered_by: Mapped[User | None] = relationship()
+    answered_by: Mapped[User | None] = relationship(foreign_keys=answered_by_id)
+
+    courier_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    courier: Mapped[User | None] = relationship(foreign_keys=courier_id)
+    trip_id: Mapped[int | None] = mapped_column(ForeignKey("trips.id"), index=True)
+    trip: Mapped[Trip | None] = relationship()
+    stop: Mapped[int | None]  # ordem na saída, definida pelo entregador
+    # Motivo da última entrega não realizada; some quando o pedido sai de novo.
+    delivery_problem: Mapped[str] = mapped_column(String(200), default="")
     lines: Mapped[list["OrderLine"]] = relationship(
         order_by="OrderLine.position", cascade="all, delete-orphan", passive_deletes=True
     )

@@ -1,7 +1,7 @@
 import type { OrderBase } from '../shared/order'
 import { RequestError, send } from '../shared/http'
 
-export type Role = 'owner' | 'attendant'
+export type Role = 'owner' | 'attendant' | 'courier'
 
 export interface User {
   id: number
@@ -74,11 +74,22 @@ export interface PanelOrder extends OrderBase {
   id: number
   customer_phone: string
   answered_by: string | null
+  courier: { id: number; name: string } | null
+  out_at: string | null
+  delivery_problem: string
+}
+
+export interface Courier {
+  id: number
+  name: string
+  /** Pedidos que está levando agora. */
+  out: number
 }
 
 export interface Orders {
   active: PanelOrder[]
   finished: PanelOrder[]
+  couriers: Courier[]
 }
 
 export const signedOut = new EventTarget()

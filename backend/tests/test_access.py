@@ -50,6 +50,7 @@ def test_attendant_permissions(attendant):
         ("post", "/api/panel/orders/{id}/accept"),
         ("post", "/api/panel/orders/{id}/refuse"),
         ("post", "/api/panel/orders/{id}/ready"),
+        ("post", "/api/panel/orders/{id}/assign"),
         ("post", "/api/panel/orders/{id}/deliver"),
     }
 

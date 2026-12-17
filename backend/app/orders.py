@@ -13,11 +13,13 @@ from .models import (
     AWAITING_PAYMENT,
     CANCELED,
     DELIVERED,
+    OUT,
     PAID,
     PREPARING,
     READY,
     Order,
     Refund,
+    Trip,
     User,
 )
 
@@ -32,7 +34,7 @@ NO_ANSWER = "no_answer"
 NOT_PAID = "not_paid"
 BY_RESTAURANT = "restaurant"
 
-ACCEPTED = (PREPARING, READY)
+ACCEPTED = (PREPARING, READY, OUT)
 
 
 def add_refund(
@@ -92,9 +94,22 @@ def change(db: Session, where, expected: tuple[str, ...], apply) -> Order:
     if order.status not in expected:
         db.commit()
         raise HTTPException(409, "O pedido mudou de situação. Confira como ele está agora.")
+    trip_id = order.trip_id if order.status == OUT else None
     apply(order, now)
+    if trip_id and order.status != OUT:
+        end_trip_if_done(db, trip_id, now)
     db.commit()
     return order
+
+
+def end_trip_if_done(db: Session, trip_id: int, now: datetime) -> None:
+    # A trava faz a segunda de duas paradas simultâneas enxergar o fim da primeira.
+    trip = db.get_one(Trip, trip_id, with_for_update=True)
+    db.flush()
+    left = select(Order.id).where(Order.trip_id == trip_id, Order.status == OUT).limit(1)
+    if db.scalar(left) is None:
+        trip.ended_at = now
+        trip.lat = trip.lng = trip.accuracy = trip.fix_at = None
 
 
 def pay(order: Order, now: datetime) -> None:
@@ -138,6 +153,32 @@ def refund(user: User, cents: int, already_refunded: int, reason: str):
 
 def mark_ready(order: Order, now: datetime) -> None:
     order.status, order.ready_at = READY, now
+
+
+def assign(courier: User | None):
+    """Define ou troca o entregador. Um pedido que já saiu volta para os prontos."""
+
+    def apply(order: Order, now: datetime) -> None:
+        if order.status == OUT:
+            take_back(order)
+        order.courier_id = courier.id if courier else None
+
+    return apply
+
+
+def take_back(order: Order) -> None:
+    order.status = READY
+    order.out_at = order.trip_id = order.stop = order.courier_id = None
+
+
+def fail_delivery(reason: str):
+    """O pedido volta ao restaurante, que decide entregar de novo ou cancelar."""
+
+    def apply(order: Order, now: datetime) -> None:
+        take_back(order)
+        order.delivery_problem = reason
+
+    return apply
 
 
 def mark_delivered(order: Order, now: datetime) -> None:

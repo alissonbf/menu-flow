@@ -1,14 +1,9 @@
-import type { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation'
-import { registerPlugin } from '@capacitor/core'
-import { LocalNotifications } from '@capacitor/local-notifications'
-import { ApiError, post } from './api'
-
-export const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation')
+import { ApiError, request } from './api'
+import { geoErrorText, LocationWatcher, type Location } from './location'
 
 const POSITION_EVERY_MS = 5_000
 const BATCH_SIZE = 200
 const MAX_QUEUE = 5_000
-const START_ATTEMPTS = 10
 
 type EventType =
   | 'start'
@@ -49,10 +44,8 @@ export interface TrackerState {
 
 type BatteryNavigator = Navigator & { getBattery?: () => Promise<{ level: number }> }
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 /**
- * Envia a localização também em segundo plano. O envio é disparado por cada
+ * Teste de localização, sem pedidos. Envia também em segundo plano, a cada
  * posição recebida do Android, e não por temporizador, porque a WebView pode
  * atrasar temporizadores com o aplicativo fora da tela.
  */
@@ -68,8 +61,10 @@ export class Tracker {
   }
 
   private queue: TrackerEvent[]
-  private watcherId: string | null = null
-  private run = 0
+  private readonly watcher = new LocationWatcher(
+    (location) => this.receive(location),
+    (code, message) => this.fail(code, message),
+  )
   private lastPositionAt = 0
   private positions = 0
   private flushing = false
@@ -98,11 +93,10 @@ export class Tracker {
   async stop() {
     if (!this.state.active) return
     localStorage.removeItem(this.key('active'))
-    this.run++
     await this.logBattery()
     this.log('stop')
     this.update({ active: false, geoError: null })
-    await this.removeWatcher()
+    await this.watcher.stop()
     await this.flush()
   }
 
@@ -116,74 +110,19 @@ export class Tracker {
   }
 
   private async begin(type: 'start' | 'resume') {
-    const run = ++this.run
     this.update({ active: true, geoError: null })
     this.log(type)
     void this.logBattery()
-    // Sem esta permissão o envio funciona, mas a notificação fixa não aparece.
-    await LocalNotifications.requestPermissions().catch(() => undefined)
-
-    if (run === this.run) await this.addWatcher(run, 1)
-  }
-
-  private async addWatcher(run: number, attempt: number) {
-    const onError = async (code: string | undefined, message: string) => {
-      // Logo após abrir o aplicativo, o serviço nativo pode não estar pronto.
-      if (code === 'NOT_AUTHORIZED' || attempt >= START_ATTEMPTS) {
-        this.fail(code, message)
-        return
-      }
-      await wait(500)
-      if (run !== this.run) return
-      await this.removeWatcher()
-      await this.addWatcher(run, attempt + 1)
-    }
-
-    try {
-      const id = await BackgroundGeolocation.addWatcher(
-        {
-          backgroundTitle: 'Enviando sua localização',
-          backgroundMessage: 'Toque para abrir. Encerre no aplicativo ao terminar.',
-          requestPermissions: true,
-          stale: false,
-          distanceFilter: 0,
-        },
-        (location, error) => {
-          if (run !== this.run) return
-          if (error) void onError(error.code, error.message)
-          else if (location) this.receive(location)
-        },
-      )
-      this.watcherId = id
-      if (run !== this.run) await this.removeWatcher()
-    } catch (error) {
-      await onError(undefined, error instanceof Error ? error.message : String(error))
-    }
-  }
-
-  private async removeWatcher() {
-    const id = this.watcherId
-    this.watcherId = null
-    if (id) await BackgroundGeolocation.removeWatcher({ id }).catch(() => undefined)
+    await this.watcher.start('Toque para abrir. Encerre no aplicativo ao terminar.')
   }
 
   private fail(code: string | undefined, message: string) {
     this.log('geo_error', { value: code === 'NOT_AUTHORIZED' ? 1 : 2 })
-    this.update({
-      geoError:
-        code === 'NOT_AUTHORIZED'
-          ? 'Sem acesso à localização. Ligue o GPS, permita a localização precisa e inicie de novo.'
-          : `Erro de localização: ${message}`,
-    })
+    this.update({ geoError: geoErrorText(code, message) })
     void this.flush()
   }
 
-  private receive(location: {
-    latitude: number
-    longitude: number
-    accuracy: number
-    time: number | null
-  }) {
+  private receive(location: Location) {
     const now = Date.now()
     const fixAt = Math.min(location.time ?? now, now)
     this.update({ fixAt, accuracy: location.accuracy, geoError: null })
@@ -221,7 +160,7 @@ export class Tracker {
     try {
       while (this.queue.length > 0) {
         const batch = this.queue.slice(0, BATCH_SIZE)
-        await post(`${this.session.server}/api/courier/${this.session.courierToken}/events`, {
+        await request('POST', `${this.session.server}/api/courier/${this.session.courierToken}/events`, {
           sent_at: Date.now(),
           events: batch,
         })

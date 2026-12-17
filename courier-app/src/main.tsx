@@ -1,172 +1,41 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { post } from './api'
 import '../../design-system/components.css'
+import { ApiError, parseServer, request, savedServer, saveServer } from './api'
+import { DeliveriesPage } from './DeliveriesPage'
+import type { Account } from './delivery'
 import './styles.css'
-import { BackgroundGeolocation, Tracker, type Session, type TrackerState } from './tracker'
+import { loadSession, TestPage } from './TestPage'
 
-const SESSION_KEY = 'menu-flow:session'
-const SERVER_KEY = 'menu-flow:server'
+const ACCOUNT_KEY = 'menu-flow:account'
 
-function loadSession(): Session | null {
-  return JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null')
-}
-
-function parseServer(value: string): string | null {
-  const text = value.trim()
-  try {
-    const url = new URL(/^https?:\/\//i.test(text) ? text : `http://${text}`)
-    return url.origin
-  } catch {
-    return null
-  }
-}
-
-function ago(at: number | null, now: number) {
-  return at === null ? 'nunca' : `há ${Math.max(0, Math.round((now - at) / 1000))} s`
-}
-
-function Setup({ onCreate }: { onCreate: (session: Session) => void }) {
-  const [address, setAddress] = useState(localStorage.getItem(SERVER_KEY) ?? '')
+function LoginPage(props: { onSignIn: (account: Account) => void; onTest: () => void }) {
+  const [address, setAddress] = useState(savedServer)
+  const [login, setLogin] = useState('')
+  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function create(event: FormEvent) {
+  async function signIn(event: FormEvent) {
     event.preventDefault()
     const server = parseServer(address)
     if (!server) {
-      setError('Endereço inválido. Exemplo: 192.168.0.10:8000')
+      setError('Endereço inválido. Confira com o restaurante.')
       return
     }
     setBusy(true)
     setError(null)
     try {
-      const tokens = await post<{ courier_token: string; viewer_token: string }>(`${server}/api/tests`, {})
-      localStorage.setItem(SERVER_KEY, server)
-      onCreate({ server, courierToken: tokens.courier_token, viewerToken: tokens.viewer_token })
-    } catch {
-      setError('O servidor não respondeu. Confira o endereço e a rede.')
+      const { token } = await request<{ token: string }>('POST', `${server}/api/delivery/session`, {
+        login,
+        password,
+      })
+      saveServer(server)
+      props.onSignIn({ server, token })
+    } catch (cause) {
+      setError(cause instanceof ApiError ? cause.message : 'Algo deu errado. Tente de novo.')
       setBusy(false)
     }
-  }
-
-  return (
-    <form onSubmit={create}>
-      <label className="field">
-        <span>Endereço do servidor</span>
-        <input
-          value={address}
-          onChange={(event) => setAddress(event.target.value)}
-          placeholder="192.168.0.10:8000"
-          inputMode="url"
-          autoCapitalize="none"
-          autoCorrect="off"
-        />
-      </label>
-      {error && (
-        <p className="notice notice-danger" role="alert">
-          {error}
-        </p>
-      )}
-      <button className="btn btn-primary btn-block" disabled={busy}>Criar teste</button>
-    </form>
-  )
-}
-
-function Tracking({ session, onNew }: { session: Session; onNew: () => void }) {
-  const [state, setState] = useState<TrackerState | null>(null)
-  const [tracker, setTracker] = useState<Tracker | null>(null)
-  const [now, setNow] = useState(Date.now())
-  const [copied, setCopied] = useState(false)
-  const viewerUrl = `${session.server}/#/ver/${session.viewerToken}`
-
-  useEffect(() => {
-    // Um por sessão: criar outro teste recarrega o aplicativo.
-    const instance = new Tracker(session, setState)
-    setTracker(instance)
-    setState(instance.state)
-    const clock = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(clock)
-  }, [session])
-
-  if (!state || !tracker) return null
-  const sending = state.fixAt !== null && !state.geoError && !state.sendError
-
-  async function copy() {
-    await navigator.clipboard.writeText(viewerUrl)
-    setCopied(true)
-  }
-
-  return (
-    <>
-      {state.geoError && (
-        <p className="notice notice-danger" role="alert">
-          {state.geoError}
-        </p>
-      )}
-      {state.sendError && (
-        <p className="notice notice-danger" role="alert">
-          {state.sendError}
-        </p>
-      )}
-      <p className={`notice notice-${!state.active ? 'neutral' : sending ? 'success' : 'attention'}`}>
-        {!state.active ? 'Parado' : sending ? 'Enviando localização' : 'Sem envio no momento'}
-      </p>
-      {state.active ? (
-        <button className="btn btn-danger btn-block" onClick={() => void tracker.stop()}>
-          Encerrar
-        </button>
-      ) : (
-        <button className="btn btn-primary btn-block" onClick={() => void tracker.start()}>Iniciar envio</button>
-      )}
-
-      <dl>
-        <dt>Última posição do GPS</dt>
-        <dd>{ago(state.fixAt, now)}</dd>
-        <dt>Precisão</dt>
-        <dd>{state.accuracy === null ? '—' : `${Math.round(state.accuracy)} m`}</dd>
-        <dt>Último envio</dt>
-        <dd>{ago(state.lastSentAt, now)}</dd>
-        <dt>Na fila para enviar</dt>
-        <dd>{state.pending}</dd>
-      </dl>
-
-      <h2>Link para acompanhar</h2>
-      <p className="link-text">{viewerUrl}</p>
-      <button className="btn btn-secondary btn-block" onClick={() => void copy()}>
-        {copied ? 'Copiado' : 'Copiar link'}
-      </button>
-      <p className="muted">Quem tiver este link vê a sua localização durante o teste.</p>
-
-      <h2>Se o envio parar em segundo plano</h2>
-      <p className="muted">
-        Nas configurações do aplicativo, deixe a bateria sem restrições. Não feche o aplicativo pela
-        lista de recentes durante o envio.
-      </p>
-      <button className="btn btn-secondary btn-block" onClick={() => void BackgroundGeolocation.openSettings()}>
-        Abrir configurações
-      </button>
-
-      {!state.active && state.pending === 0 && (
-        <button className="btn btn-secondary btn-block" onClick={onNew}>
-          Fazer outro teste
-        </button>
-      )}
-    </>
-  )
-}
-
-function App() {
-  const [session, setSession] = useState(loadSession)
-
-  function create(next: Session) {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(next))
-    setSession(next)
-  }
-
-  function reset() {
-    localStorage.removeItem(SESSION_KEY)
-    location.reload()
   }
 
   return (
@@ -177,9 +46,79 @@ function App() {
         </div>
       </header>
       <main className="page">
-        {session ? <Tracking session={session} onNew={reset} /> : <Setup onCreate={create} />}
+        <form onSubmit={signIn}>
+          <label className="field">
+            <span>Endereço do restaurante</span>
+            <input
+              required
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              inputMode="url"
+              autoCapitalize="none"
+              autoCorrect="off"
+            />
+            <small>O mesmo do site. Quem cuida do restaurante informa.</small>
+          </label>
+          <label className="field">
+            <span>Usuário</span>
+            <input
+              required
+              value={login}
+              onChange={(event) => setLogin(event.target.value)}
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+            />
+          </label>
+          <label className="field">
+            <span>Senha</span>
+            <input
+              required
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+            />
+          </label>
+          {error && (
+            <p className="notice notice-danger" role="alert">
+              {error}
+            </p>
+          )}
+          <button className="btn btn-primary btn-block" disabled={busy}>
+            Entrar
+          </button>
+        </form>
+        <button className="btn btn-secondary btn-block" onClick={props.onTest}>
+          Testar a localização
+        </button>
       </main>
     </>
+  )
+}
+
+function App() {
+  const [account, setAccount] = useState<Account | null>(() =>
+    JSON.parse(localStorage.getItem(ACCOUNT_KEY) ?? 'null'),
+  )
+  // Um teste aberto continua depois de o Android encerrar o aplicativo.
+  const [testing, setTesting] = useState(() => !account && loadSession() !== null)
+
+  const signedOut = useCallback(() => {
+    localStorage.removeItem(ACCOUNT_KEY)
+    setAccount(null)
+  }, [])
+
+  if (account) return <DeliveriesPage account={account} onSignedOut={signedOut} />
+  if (testing) return <TestPage onLeave={() => setTesting(false)} />
+  return (
+    <LoginPage
+      onTest={() => setTesting(true)}
+      onSignIn={(next) => {
+        localStorage.setItem(ACCOUNT_KEY, JSON.stringify(next))
+        setAccount(next)
+      }}
+    />
   )
 }
 

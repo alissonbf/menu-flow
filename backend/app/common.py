@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .db import get_db
-from .models import OWNER, LoginSession, User
+from .models import COURIER, OWNER, LoginSession, User
 from .security import hash_token
 
 SESSION_COOKIE = "menu_flow_session"
@@ -36,21 +36,26 @@ Id = Annotated[int, Path(ge=1, le=MAX_ID)]
 Db = Annotated[Session, Depends(get_db)]
 
 
+def find_user(db: Session, token: str | None) -> User | None:
+    if not token:
+        return None
+    return db.scalar(
+        select(User)
+        .join(LoginSession, LoginSession.user_id == User.id)
+        .where(
+            LoginSession.token_hash == hash_token(token),
+            LoginSession.expires_at > datetime.now(UTC),
+            User.active,
+        )
+    )
+
+
 def current_user(
     db: Db, token: Annotated[str | None, Cookie(alias=SESSION_COOKIE)] = None
 ) -> User:
-    user = None
-    if token:
-        user = db.scalar(
-            select(User)
-            .join(LoginSession, LoginSession.user_id == User.id)
-            .where(
-                LoginSession.token_hash == hash_token(token),
-                LoginSession.expires_at > datetime.now(UTC),
-                User.active,
-            )
-        )
-    if user is None:
+    """Quem usa o painel: dono ou atendente."""
+    user = find_user(db, token)
+    if user is None or user.role == COURIER:
         raise HTTPException(401, "Entre de novo para continuar.")
     return user
 

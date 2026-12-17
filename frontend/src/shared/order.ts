@@ -1,4 +1,4 @@
-export type OrderStatus = 'awaiting_payment' | 'paid' | 'preparing' | 'ready' | 'delivered' | 'canceled'
+export type OrderStatus = 'awaiting_payment' | 'paid' | 'preparing' | 'ready' | 'out' | 'delivered' | 'canceled'
 
 export interface OrderLine {
   name: string

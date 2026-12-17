@@ -6,15 +6,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from . import orders
+from . import delivery, orders
 from .common import BodyId, Db, Name, text
 from .models import (
     AWAITING_PAYMENT,
+    OUT,
     PAID,
+    READY,
     Category,
     Item,
     Neighborhood,
@@ -231,10 +233,27 @@ def create_order(body: OrderIn, request: Request, db: Db, has_payment: PaymentAv
     return {"token": token}
 
 
+def delivery_out(db: Session, order: Order) -> dict | None:
+    """Só durante a saída, e sem nada que identifique os outros clientes."""
+    if order.status != OUT:
+        return None
+    before = select(func.count()).where(
+        Order.trip_id == order.trip_id, Order.status == OUT, Order.stop < order.stop
+    )
+    return {
+        "courier": order.courier.name.split()[0],
+        "stops_before": db.scalar(before),
+        "position": delivery.position_out(order.trip),
+    }
+
+
 def customer_view(db: Session, order: Order, simulated: bool) -> dict:
     restaurant = restaurant_out(db, simulated)
     return orders.order_out(order) | {
         "restaurant": {"name": restaurant["name"], "phone": restaurant["phone"]},
+        "delivery": delivery_out(db, order),
+        # O motivo fica entre o entregador e o restaurante.
+        "delivery_failed": order.status == READY and bool(order.delivery_problem),
         "can_simulate_payment": simulated and order.status == AWAITING_PAYMENT,
     }
 

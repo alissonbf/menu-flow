@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { call, type Role, type User } from './api'
 import { Button, Dialog, ErrorText, Field, Tag, useAction } from '../shared/ui'
 
-const ROLES: Record<Role, string> = { owner: 'Dono', attendant: 'Atendente' }
+const ROLES: Record<Role, string> = { owner: 'Dono', attendant: 'Atendente', courier: 'Entregador' }
 
 export function TeamPage({ me, onMyRoleChange }: { me: User; onMyRoleChange: () => void }) {
   const [team, setTeam] = useState<User[] | null>(null)
@@ -25,7 +25,8 @@ export function TeamPage({ me, onMyRoleChange }: { me: User; onMyRoleChange: () 
       </div>
       <p className="muted">
         O atendente cuida dos pedidos, pausa o restaurante e marca itens esgotados. Só o dono muda o
-        cardápio, as configurações e a equipe.
+        cardápio, as configurações e a equipe. O entregador entra só no aplicativo, com o usuário
+        e a senha criados aqui.
       </p>
       <ErrorText>{error}</ErrorText>
       <ul className="rows card">
