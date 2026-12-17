@@ -1,9 +1,10 @@
 """Tabelas do produto. Valores em dinheiro são inteiros, em centavos."""
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -11,6 +12,7 @@ from sqlalchemy import (
     LargeBinary,
     MetaData,
     String,
+    TypeDecorator,
     func,
     text,
 )
@@ -20,6 +22,23 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, deferred, mapped_column, rel
 OWNER = "owner"
 ATTENDANT = "attendant"
 COURIER = "courier"  # só entra no aplicativo, nunca no painel
+
+
+class UtcDateTime(TypeDecorator):
+    """Data com fuso. O SQLite não guarda o fuso, então lá tudo fica em UTC."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is not None and dialect.name == "sqlite":
+            return value.astimezone(UTC).replace(tzinfo=None)
+        return value
+
+    def process_result_value(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            return value.replace(tzinfo=UTC)
+        return value
 
 
 class Base(DeclarativeBase):
@@ -44,7 +63,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20))
     password_hash: Mapped[str] = mapped_column(String(200))
     active: Mapped[bool] = mapped_column(default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime, server_default=func.now())
 
 
 class LoginSession(Base):
@@ -53,7 +72,7 @@ class LoginSession(Base):
     # Guarda só o resumo do token: quem ler o banco não consegue usar a sessão.
     token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(UtcDateTime)
     user: Mapped[User] = relationship()
 
 
@@ -204,18 +223,24 @@ class Trip(Base):
 
     __tablename__ = "trips"
     __table_args__ = (
-        Index("uq_trips_open", "courier_id", unique=True, postgresql_where=text("ended_at IS NULL")),
+        Index(
+            "uq_trips_open",
+            "courier_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+            sqlite_where=text("ended_at IS NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     courier_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
     # Só a última posição, apagada no fim da saída: é dado pessoal do entregador.
     lat: Mapped[float | None]
     lng: Mapped[float | None]
     accuracy: Mapped[float | None]
-    fix_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fix_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
 class Order(Base):
@@ -261,13 +286,13 @@ class Order(Base):
     total_cents: Mapped[int]
     refunded_cents: Mapped[int] = mapped_column(default=0)
 
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    out_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    canceled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    paid_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    accepted_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    ready_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    out_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    delivered_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+    canceled_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
     cancel_reason: Mapped[str | None] = mapped_column(String(20))
     refusal_note: Mapped[str] = mapped_column(String(200), default="")
@@ -300,7 +325,7 @@ class Refund(Base):
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id", ondelete="CASCADE"), index=True)
     amount_cents: Mapped[int]
     reason: Mapped[str] = mapped_column(String(200))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     # Vazio no estorno automático: cancelamento do cliente ou prazo vencido.
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     user: Mapped[User | None] = relationship()
@@ -317,5 +342,5 @@ class OrderLine(Base):
     quantity: Mapped[int]
     unit_price_cents: Mapped[int]  # já com as opções
     # [{"group": "Tamanho", "name": "Grande", "price_cents": 1500}]
-    options: Mapped[list[dict]] = mapped_column(JSONB)
+    options: Mapped[list[dict]] = mapped_column(JSON().with_variant(JSONB(), "postgresql"))
     note: Mapped[str] = mapped_column(String(200))

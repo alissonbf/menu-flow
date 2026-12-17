@@ -18,11 +18,15 @@ export interface Stop {
   street_number: string
   complement: string
   waiting_seconds: number
+  /** Só com a localização simulada. */
+  map_point: [number, number] | null
   lines: { name: string; quantity: number; note: string }[]
 }
 
 export interface Deliveries {
   name: string
+  /** O servidor move o entregador sozinho: o aplicativo não usa o GPS. */
+  simulated_location: boolean
   /** Na rua, na ordem das paradas. Vazio quando não há saída aberta. */
   stops: Stop[]
   ready: Stop[]

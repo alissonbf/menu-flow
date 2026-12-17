@@ -46,7 +46,7 @@ export function useDeliveries(account: Account, onSignedOut: () => void) {
     setState(next)
     setOffline(false)
     for (const stop of next.ready) closed.current.delete(stop.id)
-    if (next.stops.length) sharingRef.current?.start()
+    if (next.stops.length && !next.simulated_location) sharingRef.current?.start()
     else sharingRef.current?.stop()
   }, [])
 

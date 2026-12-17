@@ -1,6 +1,33 @@
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { request } from '../api'
+import { Notice } from './ui'
+
+const CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+// Arquivo do próprio servidor, baixado por app.download_map: funciona sem internet.
+const LOCAL_MAP_URL = '/map/sao-paulo.pmtiles'
+
+async function localStreets() {
+  const file = await fetch(LOCAL_MAP_URL, { method: 'HEAD' })
+  if (!file.ok) throw new Error('Mapa não baixado')
+  const { leafletLayer } = await import('protomaps-leaflet')
+  return leafletLayer({
+    url: LOCAL_MAP_URL,
+    flavor: 'light',
+    lang: 'pt',
+    attribution: `${CREDIT}, Protomaps`,
+  }) as unknown as L.Layer
+}
+
+const onlineStreets = () =>
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: CREDIT })
+
+/** O servidor diz qual mapa usar, conforme MENU_FLOW_OFFLINE. */
+async function loadStreets() {
+  const features = await request<{ local_map: boolean }>('/api/features')
+  return features.local_map ? localStreets() : onlineStreets()
+}
 
 export interface Position {
   lat: number
@@ -9,17 +36,20 @@ export interface Position {
   age_seconds: number
 }
 
-/** Mapa do OpenStreetMap com a posição do entregador. */
+/** Mapa com um ponto, como a posição do entregador. */
 export function LiveMap({ position }: { position: Position | null }) {
   const container = useRef<HTMLDivElement>(null)
   const layers = useRef<{ map: L.Map; dot: L.CircleMarker; area: L.Circle } | null>(null)
 
+  const [missing, setMissing] = useState(false)
+
   useEffect(() => {
-    const map = L.map(container.current!)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(map)
+    const map = L.map(container.current!, { maxZoom: 19 })
+    let removed = false
+    loadStreets().then(
+      (streets) => removed || streets.addTo(map),
+      () => removed || setMissing(true),
+    )
     // O Leaflet pinta com atributos do SVG, que não aceitam var(): lê o valor do tema.
     const theme = getComputedStyle(document.documentElement)
     const accent = theme.getPropertyValue('--color-accent').trim()
@@ -28,6 +58,7 @@ export function LiveMap({ position }: { position: Position | null }) {
     const dot = L.circleMarker([0, 0], { radius: 9, color: border, fillColor: accent, fillOpacity: 1 })
     layers.current = { map, dot, area }
     return () => {
+      removed = true
       map.remove()
       layers.current = null
     }
@@ -49,5 +80,10 @@ export function LiveMap({ position }: { position: Position | null }) {
     }
   }, [position])
 
-  return <div className="map" ref={container} />
+  return (
+    <>
+      {missing && <Notice tone="attention">As ruas do mapa não puderam ser carregadas.</Notice>}
+      <div className="map" ref={container} />
+    </>
+  )
 }

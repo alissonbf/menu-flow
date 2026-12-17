@@ -6,6 +6,7 @@ import { HomePage } from './HomePage'
 import '../../design-system/components.css'
 import './map.css'
 
+const AddressPage = lazy(() => import('./AddressPage').then((m) => ({ default: m.AddressPage })))
 const ViewerPage = lazy(() => import('./ViewerPage').then((m) => ({ default: m.ViewerPage })))
 const DesignPage = lazy(() => import('./design/DesignPage').then((m) => ({ default: m.DesignPage })))
 const PanelApp = lazy(() => import('./panel/PanelApp').then((m) => ({ default: m.PanelApp })))
@@ -25,6 +26,12 @@ function App() {
     return (
       <Suspense fallback={null}>
         <ViewerPage key={token} token={token} />
+      </Suspense>
+    )
+  if (page === 'mapa' && token)
+    return (
+      <Suspense fallback={null}>
+        <AddressPage key={token} point={token} />
       </Suspense>
     )
   if (page === 'painel')

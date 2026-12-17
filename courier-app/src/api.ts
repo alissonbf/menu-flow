@@ -1,4 +1,7 @@
-import { CapacitorHttp } from '@capacitor/core'
+import { Capacitor, CapacitorHttp } from '@capacitor/core'
+
+/** Falso em /entregador/, a versão aberta no navegador. */
+export const isApp = Capacitor.isNativePlatform()
 
 export class ApiError extends Error {
   constructor(
@@ -38,7 +41,7 @@ export async function request<T>(method: string, url: string, data?: unknown, to
 }
 
 const SERVER_KEY = 'menu-flow:server'
-export const savedServer = () => localStorage.getItem(SERVER_KEY) ?? ''
+export const savedServer = () => localStorage.getItem(SERVER_KEY) ?? (isApp ? '' : location.origin)
 export const saveServer = (server: string) => localStorage.setItem(SERVER_KEY, server)
 
 /** Sem o protocolo, só endereços da rede local usam HTTP: pela internet, a senha iria aberta. */

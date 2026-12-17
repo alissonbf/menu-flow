@@ -1,7 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../../design-system/components.css'
-import { ApiError, parseServer, request, savedServer, saveServer } from './api'
+import { ApiError, isApp, parseServer, request, savedServer, saveServer } from './api'
 import { DeliveriesPage } from './DeliveriesPage'
 import type { Account } from './delivery'
 import './styles.css'
@@ -89,9 +89,11 @@ function LoginPage(props: { onSignIn: (account: Account) => void; onTest: () => 
             Entrar
           </button>
         </form>
-        <button className="btn btn-secondary btn-block" onClick={props.onTest}>
-          Testar a localização
-        </button>
+        {isApp && (
+          <button className="btn btn-secondary btn-block" onClick={props.onTest}>
+            Testar a localização
+          </button>
+        )}
       </main>
     </>
   )

@@ -6,9 +6,9 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, make_url, text
 
-from app.db import database_url, session_factory
+from app.db import create_tables, database_url, session_factory
 from app.main import BACKEND_DIR, create_app
-from app.models import OWNER, User
+from app.models import OWNER, Base, User
 from app.security import hash_password
 
 PASSWORD = "senha-de-teste"
@@ -16,9 +16,16 @@ PASSWORD_HASH = hash_password(PASSWORD)
 
 
 @pytest.fixture(scope="session")
-def sessions():
+def sessions(tmp_path_factory):
     """Banco próprio dos testes, recriado a cada execução."""
     base = make_url(os.environ.get("MENU_FLOW_TEST_DATABASE_URL") or database_url())
+    if base.get_backend_name() == "sqlite":
+        path = tmp_path_factory.mktemp("banco") / "teste.sqlite3"
+        factory = session_factory(f"sqlite:///{path}")
+        create_tables(factory)
+        yield factory
+        factory.kw["bind"].dispose()
+        return
     name = base.database if base.database.endswith("_test") else f"{base.database}_test"
     url = base.set(database=name).render_as_string(hide_password=False)
     admin = create_engine(base.set(database="postgres"), isolation_level="AUTOCOMMIT")
@@ -37,13 +44,18 @@ def sessions():
 @pytest.fixture
 def db(sessions):
     with sessions() as db:
-        db.execute(
-            text(
-                "TRUNCATE users, login_sessions, categories, items, photos, option_groups,"
-                " options, item_option_groups, opening_hours, neighborhoods, orders, trips,"
-                " order_lines, refunds RESTART IDENTITY"
+        if db.get_bind().dialect.name == "sqlite":
+            for table in reversed(Base.metadata.sorted_tables):
+                if table.name != "restaurant":
+                    db.execute(table.delete())
+        else:
+            db.execute(
+                text(
+                    "TRUNCATE users, login_sessions, categories, items, photos, option_groups,"
+                    " options, item_option_groups, opening_hours, neighborhoods, orders, trips,"
+                    " order_lines, refunds RESTART IDENTITY"
+                )
             )
-        )
         db.execute(
             text(
                 "UPDATE restaurant SET name = '', phone = '', timezone = 'America/Sao_Paulo',"
