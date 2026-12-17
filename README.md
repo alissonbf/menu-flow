@@ -156,6 +156,12 @@ o endereço `https://` do túnel.
 Cada teste fica em um arquivo de `backend/data/`, fora do git. São dados de
 localização de uma pessoa: apague-os quando não precisar mais.
 
+## Design system
+
+O tema, fazenda italiana, fica em `design-system/` e serve ao site e ao
+aplicativo. As regras estão em [design-system/README.md](design-system/README.md);
+os exemplos, em http://localhost:8000/#/design.
+
 ## Desenvolvimento
 
 Testes do backend, na pasta `backend`, com o banco rodando. Eles usam um banco

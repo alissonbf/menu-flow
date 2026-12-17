@@ -3,6 +3,7 @@ import { formatMoney, formatTime } from '../shared/format'
 import type { MenuItem, PublicMenu, PublicRestaurant } from './api'
 import { lastOrder, type CartLine, type PricedLine } from './cart'
 import { ItemDialog } from './ItemDialog'
+import { Masthead, Notice, Tag } from '../shared/ui'
 
 const WEEKDAYS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo']
 
@@ -30,17 +31,15 @@ export function MenuView(props: {
 
   return (
     <>
+      <Masthead title={restaurant.name || 'Cardápio'}>
+        {!closed &&
+          `Entrega ${restaurant.delivery_fee_cents ? formatMoney(restaurant.delivery_fee_cents) : 'grátis'}`}
+        {!closed &&
+          restaurant.minimum_order_cents > 0 &&
+          ` · Pedido mínimo ${formatMoney(restaurant.minimum_order_cents)}`}
+      </Masthead>
       <main className="page shop">
-        <h1>{restaurant.name || 'Cardápio'}</h1>
-        {closed ? (
-          <p className="status late">{closed}</p>
-        ) : (
-          <p className="note">
-            Entrega {restaurant.delivery_fee_cents ? formatMoney(restaurant.delivery_fee_cents) : 'grátis'}
-            {restaurant.minimum_order_cents > 0 &&
-              ` · Pedido mínimo ${formatMoney(restaurant.minimum_order_cents)}`}
-          </p>
-        )}
+        {closed && <Notice tone="attention">{closed}</Notice>}
         {order && (
           <p>
             <a href={`#/pedido/${order}`}>Acompanhar meu último pedido</a>
@@ -56,10 +55,10 @@ export function MenuView(props: {
                   <button className="item" disabled={!item.available} onClick={() => setChosen(item)}>
                     <span className="grow">
                       <strong>{item.name}</strong>
-                      {item.description && <span className="note">{item.description}</span>}
-                      <span>
+                      {item.description && <span className="muted">{item.description}</span>}
+                      <span className="price">
                         {formatMoney(item.price_cents)}
-                        {!item.available && <span className="tag warn">Esgotado</span>}
+                        {!item.available && <Tag tone="attention">Esgotado</Tag>}
                       </span>
                     </span>
                     {item.photo_url && <img src={item.photo_url} alt="" loading="lazy" />}
@@ -69,7 +68,7 @@ export function MenuView(props: {
             </ul>
           </section>
         ))}
-        {menu.categories.length === 0 && <p>O cardápio ainda não foi publicado.</p>}
+        {menu.categories.length === 0 && <p className="empty">O cardápio ainda não foi publicado.</p>}
       </main>
       {count > 0 && (
         <a className="cart-bar" href="#/carrinho">

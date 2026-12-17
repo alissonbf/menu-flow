@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { post } from './api'
+import '../../design-system/components.css'
 import './styles.css'
 import { BackgroundGeolocation, Tracker, type Session, type TrackerState } from './tracker'
 
@@ -51,22 +52,23 @@ function Setup({ onCreate }: { onCreate: (session: Session) => void }) {
 
   return (
     <form onSubmit={create}>
-      <label htmlFor="server">Endereço do servidor</label>
-      <input
-        id="server"
-        value={address}
-        onChange={(event) => setAddress(event.target.value)}
-        placeholder="192.168.0.10:8000"
-        inputMode="url"
-        autoCapitalize="none"
-        autoCorrect="off"
-      />
+      <label className="field">
+        <span>Endereço do servidor</span>
+        <input
+          value={address}
+          onChange={(event) => setAddress(event.target.value)}
+          placeholder="192.168.0.10:8000"
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+        />
+      </label>
       {error && (
-        <p className="alert" role="alert">
+        <p className="notice notice-danger" role="alert">
           {error}
         </p>
       )}
-      <button disabled={busy}>Criar teste</button>
+      <button className="btn btn-primary btn-block" disabled={busy}>Criar teste</button>
     </form>
   )
 }
@@ -98,24 +100,24 @@ function Tracking({ session, onNew }: { session: Session; onNew: () => void }) {
   return (
     <>
       {state.geoError && (
-        <p className="alert" role="alert">
+        <p className="notice notice-danger" role="alert">
           {state.geoError}
         </p>
       )}
       {state.sendError && (
-        <p className="alert" role="alert">
+        <p className="notice notice-danger" role="alert">
           {state.sendError}
         </p>
       )}
-      <p className={!state.active ? 'status' : sending ? 'status on' : 'status late'}>
+      <p className={`notice notice-${!state.active ? 'neutral' : sending ? 'success' : 'attention'}`}>
         {!state.active ? 'Parado' : sending ? 'Enviando localização' : 'Sem envio no momento'}
       </p>
       {state.active ? (
-        <button className="stop" onClick={() => void tracker.stop()}>
+        <button className="btn btn-danger btn-block" onClick={() => void tracker.stop()}>
           Encerrar
         </button>
       ) : (
-        <button onClick={() => void tracker.start()}>Iniciar envio</button>
+        <button className="btn btn-primary btn-block" onClick={() => void tracker.start()}>Iniciar envio</button>
       )}
 
       <dl>
@@ -130,23 +132,23 @@ function Tracking({ session, onNew }: { session: Session; onNew: () => void }) {
       </dl>
 
       <h2>Link para acompanhar</h2>
-      <p className="link">{viewerUrl}</p>
-      <button className="secondary" onClick={() => void copy()}>
+      <p className="link-text">{viewerUrl}</p>
+      <button className="btn btn-secondary btn-block" onClick={() => void copy()}>
         {copied ? 'Copiado' : 'Copiar link'}
       </button>
-      <p className="note">Quem tiver este link vê a sua localização durante o teste.</p>
+      <p className="muted">Quem tiver este link vê a sua localização durante o teste.</p>
 
       <h2>Se o envio parar em segundo plano</h2>
-      <p className="note">
+      <p className="muted">
         Nas configurações do aplicativo, deixe a bateria sem restrições. Não feche o aplicativo pela
         lista de recentes durante o envio.
       </p>
-      <button className="secondary" onClick={() => void BackgroundGeolocation.openSettings()}>
+      <button className="btn btn-secondary btn-block" onClick={() => void BackgroundGeolocation.openSettings()}>
         Abrir configurações
       </button>
 
       {!state.active && state.pending === 0 && (
-        <button className="secondary" onClick={onNew}>
+        <button className="btn btn-secondary btn-block" onClick={onNew}>
           Fazer outro teste
         </button>
       )}
@@ -168,10 +170,16 @@ function App() {
   }
 
   return (
-    <main className="page">
-      <h1>Entregador</h1>
-      {session ? <Tracking session={session} onNew={reset} /> : <Setup onCreate={create} />}
-    </main>
+    <>
+      <header className="masthead">
+        <div>
+          <h1>Entregador</h1>
+        </div>
+      </header>
+      <main className="page">
+        {session ? <Tracking session={session} onNew={reset} /> : <Setup onCreate={create} />}
+      </main>
+    </>
   )
 }
 

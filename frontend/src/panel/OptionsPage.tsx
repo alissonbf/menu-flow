@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { call, type Group, type Menu } from './api'
 import { formatMoney, moneyInput, moved, parseMoney } from '../shared/format'
-import { Dialog, ErrorText, Field, MoneyField, MoveButtons, useAction } from '../shared/ui'
+import { Button, Dialog, ErrorText, Field, MoneyField, MoveButtons, Tag, useAction } from '../shared/ui'
 
 function rule({ min_choices: min, max_choices: max }: Group): string {
   if (min === max) return min === 1 ? 'Escolha 1, obrigatório' : `Escolha ${min}, obrigatório`
@@ -26,9 +26,9 @@ export function OptionsPage({ isOwner }: { isOwner: boolean }) {
     <>
       <div className="heading">
         <h1>Opções e adicionais</h1>
-        {isOwner && <button onClick={() => setEditing('new')}>Novo grupo</button>}
+        {isOwner && <Button onClick={() => setEditing('new')}>Novo grupo</Button>}
       </div>
-      <p className="note">
+      <p className="muted">
         Um grupo, como Tamanho ou Adicionais, pode servir a vários itens do cardápio.
       </p>
       <ErrorText>{error}</ErrorText>
@@ -39,18 +39,18 @@ export function OptionsPage({ isOwner }: { isOwner: boolean }) {
           <div className="heading">
             <div>
               <h2>{group.name}</h2>
-              <div className="note">
+              <div className="muted">
                 {rule(group)} · {uses(group) === 1 ? 'usado em 1 item' : `usado em ${uses(group)} itens`}
               </div>
             </div>
             {isOwner && (
-              <button
-                className="secondary"
+              <Button
+                variant="secondary"
                 aria-label={`Editar ${group.name}`}
                 onClick={() => setEditing(group)}
               >
                 Editar
-              </button>
+              </Button>
             )}
           </div>
           <ul className="rows">
@@ -58,13 +58,13 @@ export function OptionsPage({ isOwner }: { isOwner: boolean }) {
               <li key={option.id}>
                 <div className="grow">
                   {option.name}
-                  {option.sold_out && <span className="tag warn">Esgotado</span>}
-                  <div className="note">
+                  {option.sold_out && <Tag tone="attention">Esgotado</Tag>}
+                  <div className="muted">
                     {option.price_cents ? `+ ${formatMoney(option.price_cents)}` : 'Sem acréscimo'}
                   </div>
                 </div>
-                <button
-                  className="secondary"
+                <Button
+                  variant="secondary"
                   disabled={busy}
                   aria-label={`${option.sold_out ? 'Voltar a vender' : 'Marcar como esgotado'}: ${option.name}`}
                   onClick={() =>
@@ -76,7 +76,7 @@ export function OptionsPage({ isOwner }: { isOwner: boolean }) {
                   }
                 >
                   {option.sold_out ? 'Voltar a vender' : 'Esgotou'}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -156,7 +156,7 @@ function GroupDialog(props: {
       onClose={props.onClose}
       onSubmit={save}
     >
-      {props.uses > 1 && <p className="note">A mudança vale para os {props.uses} itens que usam o grupo.</p>}
+      {props.uses > 1 && <p className="muted">A mudança vale para os {props.uses} itens que usam o grupo.</p>}
       <Field label="Nome do grupo">
         <input
           required
@@ -213,35 +213,35 @@ function GroupDialog(props: {
                 count={options.length}
                 onMove={(step) => setOptions(moved(options, index, step))}
               />
-              <button
+              <Button
                 type="button"
-                className="secondary"
+                variant="secondary"
                 aria-label={`Tirar opção ${index + 1}`}
                 disabled={options.length === 1}
                 onClick={() => setOptions(options.filter((other) => other.key !== option.key))}
               >
                 Tirar
-              </button>
+              </Button>
             </div>
           </div>
         ))}
-        <button
+        <Button
           type="button"
-          className="secondary"
+          variant="secondary"
           disabled={options.length >= 50}
           onClick={() => setOptions([...options, draft()])}
         >
           Adicionar opção
-        </button>
+        </Button>
       </fieldset>
       {group && (
-        <button type="button" className={confirming ? 'stop' : 'secondary'} disabled={busy} onClick={remove}>
+        <Button type="button" variant={confirming ? 'danger' : 'secondary'} disabled={busy} onClick={remove}>
           {confirming
             ? props.uses
               ? `Excluir e tirar de ${props.uses === 1 ? '1 item' : `${props.uses} itens`}?`
               : 'Excluir de vez?'
             : 'Excluir grupo'}
-        </button>
+        </Button>
       )}
     </Dialog>
   )

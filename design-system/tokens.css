@@ -1,0 +1,107 @@
+/*
+ * Fazenda italiana: as decisões visuais do menu-flow.
+ *
+ * A paleta tem nome de coisa da fazenda; as telas usam só os nomes de função
+ * (--color-primary, --color-danger…). Para mudar o tema, mude este arquivo.
+ */
+
+@font-face {
+  font-family: 'Young Serif';
+  src: url('./fonts/young-serif-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  src: url('./fonts/alegreya-sans-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Alegreya Sans';
+  src: url('./fonts/alegreya-sans-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Paleta */
+  --persiana-900: #143a2e; /* veneziana verde da casa, na sombra */
+  --persiana-700: #1e5b45;
+  --persiana-100: #dbe8de;
+  --calce-0: #fdfdf9; /* parede caiada */
+  --calce-50: #f1f3ea;
+  --calce-200: #d6dac9;
+  --calce-500: #7f8773;
+  --terra-700: #58604f; /* terra seca */
+  --terra-900: #242a20;
+  --tijolo-600: #a9492a; /* tijolo do celeiro */
+  --tijolo-300: #d98e6c;
+  --trigo-500: #e5ab2e;
+  --trigo-100: #fbeabd;
+  --trigo-900: #553c00;
+  --pomodoro-600: #b3261e;
+  --pomodoro-100: #fadcd6;
+  --pomodoro-900: #741711;
+  --oliva-100: #e2ebc6;
+  --oliva-600: #5d7a1f;
+  --oliva-900: #34460f;
+
+  /* Função */
+  --color-background: var(--calce-50);
+  --color-surface: var(--calce-0);
+  --color-text: var(--terra-900);
+  --color-text-muted: var(--terra-700);
+  --color-line: var(--calce-200);
+  --color-control-line: var(--calce-500);
+  --color-link: var(--persiana-700);
+  --color-primary: var(--persiana-700);
+  --color-primary-strong: var(--persiana-900);
+  --color-on-primary: var(--calce-0);
+  --color-secondary: var(--persiana-100);
+  --color-on-secondary: var(--persiana-900);
+  --color-header: var(--persiana-900);
+  --color-on-header: var(--calce-0);
+  --color-on-header-muted: var(--persiana-100);
+  --color-accent: var(--tijolo-600);
+  --color-attention: var(--trigo-500);
+  --color-attention-surface: var(--trigo-100);
+  --color-on-attention: var(--trigo-900);
+  --color-danger: var(--pomodoro-600);
+  --color-danger-surface: var(--pomodoro-100);
+  --color-on-danger-surface: var(--pomodoro-900);
+  --color-success: var(--oliva-600);
+  --color-success-surface: var(--oliva-100);
+  --color-on-success: var(--oliva-900);
+  --color-focus: var(--tijolo-600);
+  --color-backdrop: #143a2eb3;
+
+  /* Letras */
+  --font-display: 'Young Serif', Georgia, serif;
+  --font-text: 'Alegreya Sans', system-ui, sans-serif;
+  --text-sm: 1rem;
+  --text-md: 1.125rem;
+  --text-lg: 1.3125rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.375rem;
+
+  /* Medidas */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 40px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --control-height: 44px; /* menor área confortável para o dedo */
+  --control-height-lg: 54px;
+
+  /*
+   * Gelosia: a parede de tijolos vazados que ventila os celeiros italianos.
+   * É a assinatura do tema. Uma faixa por tela, nunca atrás de texto.
+   */
+  --gelosia: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='14'%3E%3Crect width='24' height='14' fill='%23a9492a'/%3E%3Cpath d='M6 2l5 5-5 5-5-5zM18 2l5 5-5 5-5-5z' fill='%23143a2e'/%3E%3Cpath d='M0 .5h24M0 13.5h24' stroke='%23d98e6c'/%3E%3C/svg%3E");
+}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { send } from '../shared/http'
-import { ErrorText, useAction } from '../shared/ui'
+import { Button, ErrorText, useAction } from '../shared/ui'
 import type { PublicMenu } from './api'
 import { loadCart, priceLine, saveCart, type CartLine } from './cart'
 import { CheckoutPage } from './CheckoutPage'
@@ -39,7 +39,7 @@ function Shop({ page }: { page?: string }) {
     return (
       <main className="page">
         <ErrorText>{error}</ErrorText>
-        {error ? <button onClick={load}>Tentar de novo</button> : <p>Carregando…</p>}
+        {error ? <Button block onClick={load}>Tentar de novo</Button> : <p>Carregando…</p>}
       </main>
     )
 

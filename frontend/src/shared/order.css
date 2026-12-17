@@ -1,0 +1,8 @@
+.lines { margin: 0; padding: 0; list-style: none; }
+.lines li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) 0; overflow-wrap: anywhere; }
+.lines li > span { white-space: nowrap; }
+.line-note { width: fit-content; padding: 0 var(--space-2); border-radius: var(--radius-sm); color: var(--color-on-attention); background: var(--color-attention-surface); }
+.totals { gap: 2px var(--space-4); margin: var(--space-2) 0 0; padding-top: var(--space-2); border-top: 1px solid var(--color-line); }
+.totals dd:last-child { font-size: var(--text-lg); }
+.totals dt:nth-last-child(2) { align-self: center; color: inherit; font-weight: 700; }
+.countdown { font-weight: 700; }

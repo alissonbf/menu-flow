@@ -2,6 +2,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, request, type Summary, type View } from './api'
+import { Masthead, Notice } from './shared/ui'
 
 const POLL_MS = 3_000
 const ENDED_POLL_MS = 30_000 // o entregador ainda pode iniciar de novo
@@ -27,8 +28,12 @@ function LiveMap({ position }: { position: View['position'] }) {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map)
-    const area = L.circle([0, 0], { radius: 0, weight: 1, color: '#1d6fd1' })
-    const dot = L.circleMarker([0, 0], { radius: 9, color: '#fff', fillColor: '#1d6fd1', fillOpacity: 1 })
+    // O Leaflet pinta com atributos do SVG, que não aceitam var(): lê o valor do tema.
+    const theme = getComputedStyle(document.documentElement)
+    const accent = theme.getPropertyValue('--color-accent').trim()
+    const border = theme.getPropertyValue('--color-surface').trim()
+    const area = L.circle([0, 0], { radius: 0, weight: 1, color: accent })
+    const dot = L.circleMarker([0, 0], { radius: 9, color: border, fillColor: accent, fillOpacity: 1 })
     layers.current = { map, dot, area }
     return () => {
       map.remove()
@@ -138,32 +143,34 @@ export function ViewerPage({ token }: { token: string }) {
   const stale = position !== null && !ended && position.age_seconds > STALE_SECONDS
 
   return (
-    <main className="page wide">
-      <h1>Acompanhar entregador</h1>
-      {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      )}
-      {view && (
-        <p className={stale ? 'status late' : position && !ended ? 'status on' : 'status'}>
-          {ended
-            ? 'Teste encerrado'
-            : position
-              ? `${stale ? 'Sem sinal: última posição' : 'Ao vivo: atualizado'} há ${duration(position.age_seconds)}`
-              : 'Aguardando a primeira posição'}
-        </p>
-      )}
-      <LiveMap position={position} />
-      {view && (
-        <section>
-          <h2>Resultado do teste</h2>
-          <Report summary={view.summary} />
-          <a href={`/api/viewer/${token}/events.csv`} download>
-            Baixar dados (CSV)
-          </a>
-        </section>
-      )}
-    </main>
+    <>
+      <Masthead title="Acompanhar entregador" />
+      <main className="page">
+        {error && (
+          <Notice tone="danger" role="alert">
+            {error}
+          </Notice>
+        )}
+        {view && (
+          <Notice tone={stale ? 'attention' : position && !ended ? 'success' : 'neutral'}>
+            {ended
+              ? 'Teste encerrado'
+              : position
+                ? `${stale ? 'Sem sinal: última posição' : 'Ao vivo: atualizado'} há ${duration(position.age_seconds)}`
+                : 'Aguardando a primeira posição'}
+          </Notice>
+        )}
+        <LiveMap position={position} />
+        {view && (
+          <section>
+            <h2>Resultado do teste</h2>
+            <Report summary={view.summary} />
+            <a href={`/api/viewer/${token}/events.csv`} download>
+              Baixar dados (CSV)
+            </a>
+          </section>
+        )}
+      </main>
+    </>
   )
 }

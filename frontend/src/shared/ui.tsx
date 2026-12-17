@@ -1,7 +1,45 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import './shared.css'
+import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { RequestError } from './http'
 import { parseMoney } from './format'
+
+type ButtonProps = Omit<ComponentProps<'button'>, 'className'> & {
+  variant?: 'primary' | 'secondary' | 'danger'
+  /** Ocupa a largura toda: ação principal em telas de celular. */
+  block?: boolean
+  /** Quadrado, para um símbolo só. Exige aria-label. */
+  icon?: boolean
+}
+
+export function Button({ variant = 'primary', block, icon, ...rest }: ButtonProps) {
+  const classes = ['btn', `btn-${variant}`, block && 'btn-block', icon && 'btn-icon']
+  return <button className={classes.filter(Boolean).join(' ')} {...rest} />
+}
+
+export type Tone = 'neutral' | 'success' | 'attention' | 'danger'
+
+export function Notice(props: { tone?: Tone; role?: 'alert' | 'status'; children: ReactNode }) {
+  return (
+    <div className={`notice notice-${props.tone ?? 'neutral'}`} role={props.role}>
+      {props.children}
+    </div>
+  )
+}
+
+export function Tag({ tone = 'neutral', children }: { tone?: 'neutral' | 'attention'; children: ReactNode }) {
+  return <span className={`tag tag-${tone}`}>{children}</span>
+}
+
+/** Topo das telas do cliente, com a faixa de gelosia. */
+export function Masthead({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <header className="masthead">
+      <div>
+        <h1>{title}</h1>
+        {children}
+      </div>
+    </header>
+  )
+}
 
 /** Executa uma ação por vez e guarda a mensagem de erro para a tela. */
 export function useAction() {
@@ -32,9 +70,9 @@ export function useAction() {
 
 export function ErrorText({ children }: { children: string | null }) {
   return children ? (
-    <p className="alert" role="alert">
+    <Notice tone="danger" role="alert">
       {children}
-    </p>
+    </Notice>
   ) : null
 }
 
@@ -107,10 +145,10 @@ export function Dialog(props: {
         {props.children}
         <ErrorText>{props.error}</ErrorText>
         <div className="actions">
-          <button type="button" className="secondary" disabled={props.busy} onClick={props.onClose}>
+          <Button type="button" variant="secondary" disabled={props.busy} onClick={props.onClose}>
             Cancelar
-          </button>
-          <button disabled={props.busy}>{props.submitLabel ?? 'Salvar'}</button>
+          </Button>
+          <Button disabled={props.busy}>{props.submitLabel ?? 'Salvar'}</Button>
         </div>
       </form>
     </dialog>
@@ -126,24 +164,24 @@ export function MoveButtons(props: {
 }) {
   return (
     <>
-      <button
+      <Button
         type="button"
-        className="icon"
+        variant="secondary" icon
         aria-label={`Subir ${props.name}`}
         disabled={props.disabled || props.index === 0}
         onClick={() => props.onMove(-1)}
       >
         ↑
-      </button>
-      <button
+      </Button>
+      <Button
         type="button"
-        className="icon"
+        variant="secondary" icon
         aria-label={`Descer ${props.name}`}
         disabled={props.disabled || props.index === props.count - 1}
         onClick={() => props.onMove(1)}
       >
         ↓
-      </button>
+      </Button>
     </>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { request } from './api'
 import { Tracker, type TrackerState } from './tracker'
+import { Button, Masthead, Notice } from './shared/ui'
 
 const GEO_ERRORS: Record<number, string> = {
   1: 'Permissão de localização negada. Libere nas configurações do navegador e recarregue a página.',
@@ -48,37 +49,38 @@ export function CourierPage({ token }: { token: string }) {
   }
 
   return (
-    <main className="page">
-      <h1>Entregador</h1>
+    <>
+      <Masthead title="Entregador" />
+      <main className="page">
 
       {!supported && (
-        <p className="alert" role="alert">
+        <Notice tone="danger" role="alert">
           Este navegador não libera a localização aqui. Abra a página por um endereço HTTPS.
-        </p>
+        </Notice>
       )}
       {state.geoError !== null && (
-        <p className="alert" role="alert">
+        <Notice tone="danger" role="alert">
           {GEO_ERRORS[state.geoError] ?? 'Erro de localização.'}
-        </p>
+        </Notice>
       )}
       {state.sendError && (
-        <p className="alert" role="alert">
+        <Notice tone="danger" role="alert">
           {state.sendError}
-        </p>
+        </Notice>
       )}
 
-      <p className={!state.active ? 'status' : sending ? 'status on' : 'status late'}>
+      <Notice tone={!state.active ? 'neutral' : sending ? 'success' : 'attention'}>
         {!state.active ? 'Parado' : sending ? 'Enviando localização' : 'Sem envio no momento'}
-      </p>
+      </Notice>
 
       {state.active ? (
-        <button className="stop" onClick={() => tracker.current?.stop()}>
+        <Button block variant="danger" onClick={() => tracker.current?.stop()}>
           Encerrar
-        </button>
+        </Button>
       ) : (
-        <button disabled={!supported} onClick={() => tracker.current?.start()}>
+        <Button block disabled={!supported} onClick={() => tracker.current?.start()}>
           Iniciar envio
-        </button>
+        </Button>
       )}
 
       <dl>
@@ -97,17 +99,18 @@ export function CourierPage({ token }: { token: string }) {
       {viewerUrl && (
         <section>
           <h2>Link para acompanhar</h2>
-          <p className="link">
+          <p className="link-text">
             <a href={viewerUrl} target="_blank" rel="noreferrer">
               {viewerUrl}
             </a>
           </p>
-          <button className="secondary" onClick={copy}>
+          <Button block variant="secondary" onClick={copy}>
             {copied ? 'Copiado' : 'Copiar link'}
-          </button>
-          <p className="note">Quem tiver este link vê a sua localização durante o teste.</p>
+          </Button>
+          <p className="muted">Quem tiver este link vê a sua localização durante o teste.</p>
         </section>
       )}
-    </main>
+      </main>
+    </>
   )
 }

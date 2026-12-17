@@ -9,7 +9,7 @@ import { PasswordDialog } from './PasswordDialog'
 import { SettingsPage } from './SettingsPage'
 import { TeamPage } from './TeamPage'
 import { useOrders } from './useOrders'
-import { ErrorText, useAction } from '../shared/ui'
+import { Button, ErrorText, Notice, type Tone, useAction } from '../shared/ui'
 import './panel.css'
 
 const STATUS = {
@@ -17,6 +17,13 @@ const STATUS = {
   closed: 'Fechado pelo horário',
   paused: 'Pausado',
   incomplete: 'Configuração incompleta',
+}
+
+const TONES: Record<Settings['status'], Tone> = {
+  open: 'success',
+  closed: 'neutral',
+  paused: 'attention',
+  incomplete: 'attention',
 }
 
 const MISSING: Record<Missing, string> = {
@@ -58,7 +65,7 @@ export function PanelApp({ page }: { page: string | undefined }) {
   return (
     <main className="page">
       <ErrorText>{error}</ErrorText>
-      {error ? <button onClick={load}>Tentar de novo</button> : <p>Carregando…</p>}
+      {error ? <Button block onClick={load}>Tentar de novo</Button> : <p>Carregando…</p>}
     </main>
   )
 }
@@ -135,12 +142,12 @@ function Panel(props: { user: User; page: string | undefined; onSignOut: () => v
           {offline ? 'Sem conexão: pedidos novos não aparecem até ela voltar.' : error}
         </ErrorText>
         {muted && (
-          <p className="alert">
-            O aviso sonoro está desligado. <button className="secondary">Ativar som</button>
-          </p>
+          <Notice tone="attention">
+            O aviso sonoro está desligado. <Button variant="secondary">Ativar som</Button>
+          </Notice>
         )}
         {settings && (
-          <section className={`state ${settings.status}`}>
+          <section className={`state notice notice-${TONES[settings.status]}`}>
             <div>
               <strong>{STATUS[settings.status]}</strong>
               {settings.missing.length > 0 && (
@@ -148,8 +155,8 @@ function Panel(props: { user: User; page: string | undefined; onSignOut: () => v
               )}
               {settings.paused && <p>Novos pedidos ficam bloqueados até alguém retomar.</p>}
             </div>
-            <button
-              className="secondary"
+            <Button
+              variant="secondary"
               disabled={busy}
               onClick={() =>
                 run(async () =>
@@ -160,7 +167,7 @@ function Panel(props: { user: User; page: string | undefined; onSignOut: () => v
               }
             >
               {settings.paused ? 'Retomar pedidos' : 'Pausar pedidos'}
-            </button>
+            </Button>
           </section>
         )}
         {current === 'pedidos' && <OrdersPage orders={orders} onChange={reload} />}

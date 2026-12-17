@@ -1,0 +1,101 @@
+@import './tokens.css';
+
+/* Base */
+*, ::before, ::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: var(--text-md) / 1.45 var(--font-text);
+  /* A Alegreya usa algarismos antigos por padrão; preços pedem os alinhados. */
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--color-text);
+  background: var(--color-background);
+}
+h1, h2 { font-family: var(--font-display); font-weight: 400; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+h1 { margin: 0 0 var(--space-3); font-size: var(--text-xl); }
+h2 { margin: var(--space-5) 0 var(--space-2); font-size: var(--text-lg); }
+h3 { margin: 0; font-size: var(--text-md); }
+a { color: var(--color-link); text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: var(--space-2) var(--space-4); margin: var(--space-5) 0; }
+dt { color: var(--color-text-muted); }
+dd { margin: 0; font-weight: 700; text-align: right; }
+
+.page { max-width: 640px; margin: 0 auto; padding: var(--space-5) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom)); }
+.page > :first-child { margin-top: 0; }
+.muted { font-size: var(--text-sm); color: var(--color-text-muted); }
+.link-text { font-size: var(--text-sm); overflow-wrap: anywhere; }
+
+/* Botão */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: var(--control-height); padding: var(--space-1) var(--space-4);
+  border: 0; border-radius: var(--radius-sm);
+  font: inherit; font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none;
+  color: var(--color-on-primary); background: var(--color-primary); cursor: pointer;
+}
+.btn:hover:enabled { background: var(--color-primary-strong); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-secondary { color: var(--color-on-secondary); background: var(--color-secondary); }
+.btn-secondary:hover:enabled { background: var(--color-line); }
+.btn-danger { background: var(--color-danger); }
+.btn-danger:hover:enabled { background: var(--color-on-danger-surface); }
+.btn-block { width: 100%; min-height: var(--control-height-lg); }
+.btn-block.btn-secondary { min-height: var(--control-height); }
+.btn-icon { width: var(--control-height); padding: 0; font-size: var(--text-lg); }
+
+/* Campo */
+input, select, textarea {
+  width: 100%; min-height: var(--control-height); padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-control-line); border-radius: var(--radius-sm);
+  font: inherit; color: inherit; background: var(--color-surface);
+}
+::placeholder { color: var(--color-text-muted); opacity: 1; }
+input[type='checkbox'], input[type='radio'] { flex: none; width: 22px; min-height: 22px; margin: 0; accent-color: var(--color-primary); }
+.field { display: block; margin: 0 0 var(--space-4); }
+.field > span { display: block; margin-bottom: var(--space-1); font-weight: 700; }
+.field small { font-size: var(--text-sm); color: var(--color-text-muted); }
+.check { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); }
+fieldset { min-width: 0; margin: 0 0 var(--space-4); padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); }
+legend { padding: 0 var(--space-1); font-weight: 700; }
+legend small { margin-left: var(--space-1); font-size: var(--text-sm); font-weight: 400; color: var(--color-text-muted); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0 var(--space-3); }
+
+/* Aviso */
+.notice { margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); color: var(--color-on-secondary); background: var(--color-secondary); }
+.notice-success { color: var(--color-on-success); background: var(--color-success-surface); }
+.notice-attention { color: var(--color-on-attention); background: var(--color-attention-surface); }
+.notice-danger { color: var(--color-on-danger-surface); background: var(--color-danger-surface); }
+
+/* Etiqueta */
+.tag { display: inline-block; margin-left: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-sm); font-size: var(--text-sm); font-weight: 700; color: var(--color-on-secondary); background: var(--color-secondary); }
+.tag-attention { color: var(--color-on-attention); background: var(--color-attention-surface); }
+
+/* Cartão */
+.card { margin: 0 0 var(--space-4); padding: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-surface); }
+.btn-block + .card { margin-top: var(--space-4); }
+
+/* Lista */
+.rows { margin: 0; padding: 0; list-style: none; }
+.rows li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--color-line); }
+.rows li:first-child { border-top: 0; }
+.rows.card { padding: var(--space-1) var(--space-4); }
+.grow { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* Janela */
+dialog { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: var(--radius-md); color: inherit; background: var(--color-surface); }
+dialog::backdrop { background: var(--color-backdrop); }
+dialog form { padding: var(--space-5) var(--space-5) 0; }
+dialog h2 { margin: 0 0 var(--space-4); }
+.actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: var(--space-2); margin: var(--space-4) calc(-1 * var(--space-5)) 0; padding: var(--space-3) var(--space-5); border-top: 1px solid var(--color-line); background: var(--color-surface); }
+
+/* Estado vazio */
+.empty { padding: var(--space-5); border: 1px dashed var(--color-control-line); border-radius: var(--radius-md); text-align: center; }
+
+/* Cabeçalho das telas do cliente e do entregador */
+.masthead { padding-top: env(safe-area-inset-top); color: var(--color-on-header-muted); background: var(--color-header); }
+.masthead > div { max-width: 640px; margin: 0 auto; padding: var(--space-5) var(--space-4); }
+.masthead h1 { margin: 0; font-size: var(--text-2xl); color: var(--color-on-header); }
+.masthead a { color: inherit; }
+.masthead :focus-visible { outline-color: var(--color-attention); }
+.masthead::after { content: ''; display: block; height: 14px; background: var(--gelosia) repeat-x center; }

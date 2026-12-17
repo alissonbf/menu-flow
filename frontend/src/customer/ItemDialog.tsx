@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatMoney } from '../shared/format'
-import { Dialog, Field } from '../shared/ui'
+import { Button, Dialog, Field } from '../shared/ui'
 import type { MenuGroup, MenuItem, PublicMenu } from './api'
 import { groupsOf, randomKey, type CartLine } from './cart'
 
@@ -73,7 +73,7 @@ export function ItemDialog(props: {
                     onChange={() => toggle(group, option.id)}
                   />
                   <span className="grow">{option.name}</span>
-                  <span className="note">
+                  <span className="muted">
                     {!option.available
                       ? 'Esgotado'
                       : option.price_cents > 0 && `+ ${formatMoney(option.price_cents)}`}
@@ -100,25 +100,25 @@ export function ItemDialog(props: {
 export function Quantity(props: { name: string; value: number; onChange: (value: number) => void }) {
   return (
     <div className="quantity">
-      <button
+      <Button
         type="button"
-        className="icon"
+        variant="secondary" icon
         aria-label={`Diminuir ${props.name}`}
         disabled={props.value <= 1}
         onClick={() => props.onChange(props.value - 1)}
       >
         −
-      </button>
+      </Button>
       <output aria-label={`Quantidade de ${props.name}`}>{props.value}</output>
-      <button
+      <Button
         type="button"
-        className="icon"
+        variant="secondary" icon
         aria-label={`Aumentar ${props.name}`}
         disabled={props.value >= 50}
         onClick={() => props.onChange(props.value + 1)}
       >
         +
-      </button>
+      </Button>
     </div>
   )
 }

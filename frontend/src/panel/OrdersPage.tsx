@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { formatMoney } from '../shared/format'
 import { Countdown, orderAddress, OrderLines } from '../shared/OrderLines'
-import { Dialog, ErrorText, Field, useAction } from '../shared/ui'
+import { Button, Dialog, ErrorText, Field, useAction } from '../shared/ui'
 import { call, type Orders, type PanelOrder } from './api'
 
 const CANCELED = {
@@ -31,9 +31,9 @@ export function OrdersPage({ orders, onChange }: { orders: Orders | null; onChan
   const only = (status: string) => orders.active.filter((order) => order.status === status)
 
   const step = (order: PanelOrder, action: string, label: string) => (
-    <button disabled={busy} aria-label={`${label}: pedido ${order.number}`} onClick={() => act(order, action)}>
+    <Button disabled={busy} aria-label={`${label}: pedido ${order.number}`} onClick={() => act(order, action)}>
       {label}
-    </button>
+    </Button>
   )
 
   return (
@@ -49,14 +49,14 @@ export function OrdersPage({ orders, onChange }: { orders: Orders | null; onChan
             </p>
             <div className="tools">
               {step(order, 'accept', 'Aceitar')}
-              <button
-                className="secondary"
+              <Button
+                variant="secondary"
                 disabled={busy}
                 aria-label={`Recusar: pedido ${order.number}`}
                 onClick={() => setRefusing(order)}
               >
                 Recusar
-              </button>
+              </Button>
             </div>
           </>
         )}
@@ -73,7 +73,7 @@ export function OrdersPage({ orders, onChange }: { orders: Orders | null; onChan
           <summary>Encerrados nas últimas 12 horas ({orders.finished.length})</summary>
           <OrderList orders={orders.finished}>
             {(order) => (
-              <p className="note">
+              <p className="muted">
                 {order.cancel_reason ? CANCELED[order.cancel_reason] : 'Entregue'}
                 {order.refusal_note && `: ${order.refusal_note}`}
                 {order.refunded_cents > 0 && ` · Estornado ${formatMoney(order.refunded_cents)}`}
@@ -117,7 +117,7 @@ function OrderList(props: {
           <article className={`card order ${order.status}`} key={order.id}>
             <div className="heading">
               <h3>Pedido {order.number}</h3>
-              <span className="note">{order.paid_at && `pago às ${time(order.paid_at)}`}</span>
+              <span className="muted">{order.paid_at && `pago às ${time(order.paid_at)}`}</span>
             </div>
             <OrderLines order={order} />
             <p>

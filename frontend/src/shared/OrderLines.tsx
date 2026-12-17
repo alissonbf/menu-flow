@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import './order.css'
 import { formatMoney } from './format'
 import type { OrderBase } from './order'
 
@@ -13,7 +14,7 @@ export function OrderLines({ order }: { order: OrderBase }) {
                 {line.quantity}× {line.name}
               </strong>
               {line.options.map((option, position) => (
-                <div className="note" key={position}>
+                <div className="muted" key={position}>
                   {option.group}: {option.name}
                 </div>
               ))}

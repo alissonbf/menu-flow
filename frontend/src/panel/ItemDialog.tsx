@@ -3,7 +3,7 @@ import { call, type Category, type Group, type Item } from './api'
 import { RequestError } from '../shared/http'
 import { moneyInput, moved, parseMoney } from '../shared/format'
 import { preparePhoto } from './photo'
-import { Dialog, Field, MoneyField, MoveButtons, useAction } from '../shared/ui'
+import { Button, Dialog, Field, MoneyField, MoveButtons, useAction } from '../shared/ui'
 
 export function ItemDialog(props: {
   item?: Item
@@ -104,26 +104,28 @@ export function ItemDialog(props: {
       <fieldset>
         <legend>Opções e adicionais</legend>
         {groups.length === 0 && (
-          <p className="note">Crie os grupos na aba Opções, como Tamanho ou Adicionais.</p>
+          <p className="muted">Crie os grupos na aba Opções, como Tamanho ou Adicionais.</p>
         )}
         <ul className="rows">
           {chosen.map((group, index) => (
             <li key={group.id}>
               <span className="grow">{group.name}</span>
-              <MoveButtons
-                name={group.name}
-                index={index}
-                count={chosen.length}
-                onMove={(step) => setGroupIds(moved(groupIds, index, step))}
-              />
-              <button
-                type="button"
-                className="secondary"
-                aria-label={`Tirar ${group.name}`}
-                onClick={() => setGroupIds(groupIds.filter((other) => other !== group.id))}
-              >
-                Tirar
-              </button>
+              <span className="tools">
+                <MoveButtons
+                  name={group.name}
+                  index={index}
+                  count={chosen.length}
+                  onMove={(step) => setGroupIds(moved(groupIds, index, step))}
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  aria-label={`Tirar ${group.name}`}
+                  onClick={() => setGroupIds(groupIds.filter((other) => other !== group.id))}
+                >
+                  Tirar
+                </Button>
+              </span>
             </li>
           ))}
         </ul>
@@ -159,16 +161,16 @@ export function ItemDialog(props: {
           }}
         />
         {preview && (
-          <button
+          <Button
             type="button"
-            className="secondary"
+            variant="secondary"
             onClick={() => {
               setPhoto(item?.photo_url ? null : undefined)
               setPreview(null)
             }}
           >
             Remover foto
-          </button>
+          </Button>
         )}
       </fieldset>
 
@@ -177,9 +179,9 @@ export function ItemDialog(props: {
         Mostrar no cardápio
       </label>
       {item && (
-        <button type="button" className={confirming ? 'stop' : 'secondary'} disabled={busy} onClick={remove}>
+        <Button type="button" variant={confirming ? 'danger' : 'secondary'} disabled={busy} onClick={remove}>
           {confirming ? 'Excluir de vez?' : 'Excluir item'}
-        </button>
+        </Button>
       )}
     </Dialog>
   )

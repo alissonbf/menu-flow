@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { call, type Category, type Item, type Menu } from './api'
 import { formatMoney, moved } from '../shared/format'
 import { ItemDialog } from './ItemDialog'
-import { Dialog, ErrorText, Field, MoveButtons, useAction } from '../shared/ui'
+import { Button, Dialog, ErrorText, Field, MoveButtons, Tag, useAction } from '../shared/ui'
 
 type Editing =
   | { kind: 'category'; category?: Category }
@@ -38,7 +38,7 @@ export function MenuPage({ isOwner, onChange }: { isOwner: boolean; onChange: ()
     <>
       <div className="heading">
         <h1>Cardápio</h1>
-        {isOwner && <button onClick={() => setEditing({ kind: 'category' })}>Nova categoria</button>}
+        {isOwner && <Button onClick={() => setEditing({ kind: 'category' })}>Nova categoria</Button>}
       </div>
       <ErrorText>{error}</ErrorText>
       {categories.length === 0 && (
@@ -66,26 +66,26 @@ export function MenuPage({ isOwner, onChange }: { isOwner: boolean; onChange: ()
                     })
                   }
                 />
-                <button className="secondary" onClick={() => setEditing({ kind: 'category', category })}>
+                <Button variant="secondary" onClick={() => setEditing({ kind: 'category', category })}>
                   Renomear
-                </button>
+                </Button>
                 {category.items.length === 0 && (
-                  <button
-                    className="secondary"
+                  <Button
+                    variant="secondary"
                     disabled={busy}
                     onClick={() => change('DELETE', `/menu/categories/${category.id}`)}
                   >
                     Excluir
-                  </button>
+                  </Button>
                 )}
-                <button onClick={() => setEditing({ kind: 'item', categoryId: category.id })}>
+                <Button onClick={() => setEditing({ kind: 'item', categoryId: category.id })}>
                   Novo item
-                </button>
+                </Button>
               </div>
             )}
           </div>
 
-          {category.items.length === 0 && <p className="note">Nenhum item nesta categoria.</p>}
+          {category.items.length === 0 && <p className="muted">Nenhum item nesta categoria.</p>}
           <ul className="rows">
             {category.items.map((item, position) => (
               <li key={item.id}>
@@ -96,9 +96,9 @@ export function MenuPage({ isOwner, onChange }: { isOwner: boolean; onChange: ()
                 )}
                 <div className="grow">
                   <strong>{item.name}</strong>
-                  {!item.visible && <span className="tag">Oculto</span>}
-                  {item.sold_out && <span className="tag warn">Esgotado</span>}
-                  <div className="note">
+                  {!item.visible && <Tag>Oculto</Tag>}
+                  {item.sold_out && <Tag tone="attention">Esgotado</Tag>}
+                  <div className="muted">
                     {formatMoney(item.price_cents)}
                     {item.group_ids.length > 0 &&
                       ` · ${item.group_ids
@@ -107,8 +107,8 @@ export function MenuPage({ isOwner, onChange }: { isOwner: boolean; onChange: ()
                   </div>
                 </div>
                 <div className="tools">
-                  <button
-                    className="secondary"
+                  <Button
+                    variant="secondary"
                     disabled={busy}
                     aria-label={`${item.sold_out ? 'Voltar a vender' : 'Marcar como esgotado'}: ${item.name}`}
                     onClick={() =>
@@ -116,7 +116,7 @@ export function MenuPage({ isOwner, onChange }: { isOwner: boolean; onChange: ()
                     }
                   >
                     {item.sold_out ? 'Voltar a vender' : 'Esgotou'}
-                  </button>
+                  </Button>
                   {isOwner && (
                     <>
                       <MoveButtons
@@ -130,13 +130,13 @@ export function MenuPage({ isOwner, onChange }: { isOwner: boolean; onChange: ()
                           })
                         }
                       />
-                      <button
-                        className="secondary"
+                      <Button
+                        variant="secondary"
                         aria-label={`Editar ${item.name}`}
                         onClick={() => setEditing({ kind: 'item', categoryId: category.id, item })}
                       >
                         Editar
-                      </button>
+                      </Button>
                     </>
                   )}
                 </div>

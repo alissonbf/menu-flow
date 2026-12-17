@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { call, type Role, type User } from './api'
-import { Dialog, ErrorText, Field, useAction } from '../shared/ui'
+import { Button, Dialog, ErrorText, Field, Tag, useAction } from '../shared/ui'
 
 const ROLES: Record<Role, string> = { owner: 'Dono', attendant: 'Atendente' }
 
@@ -21,9 +21,9 @@ export function TeamPage({ me, onMyRoleChange }: { me: User; onMyRoleChange: () 
     <>
       <div className="heading">
         <h1>Equipe</h1>
-        <button onClick={() => setEditing('new')}>Novo acesso</button>
+        <Button onClick={() => setEditing('new')}>Novo acesso</Button>
       </div>
-      <p className="note">
+      <p className="muted">
         O atendente cuida dos pedidos, pausa o restaurante e marca itens esgotados. Só o dono muda o
         cardápio, as configurações e a equipe.
       </p>
@@ -33,15 +33,15 @@ export function TeamPage({ me, onMyRoleChange }: { me: User; onMyRoleChange: () 
           <li key={user.id}>
             <div className="grow">
               <strong>{user.name}</strong>
-              {user.id === me.id && <span className="tag">Você</span>}
-              {!user.active && <span className="tag warn">Desativado</span>}
-              <div className="note">
+              {user.id === me.id && <Tag>Você</Tag>}
+              {!user.active && <Tag tone="attention">Desativado</Tag>}
+              <div className="muted">
                 {ROLES[user.role]} · {user.login}
               </div>
             </div>
-            <button className="secondary" aria-label={`Editar ${user.name}`} onClick={() => setEditing(user)}>
+            <Button variant="secondary" aria-label={`Editar ${user.name}`} onClick={() => setEditing(user)}>
               Editar
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

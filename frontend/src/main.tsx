@@ -3,9 +3,11 @@ import { createRoot } from 'react-dom/client'
 import { CourierPage } from './CourierPage'
 import { CustomerApp } from './customer/CustomerApp'
 import { HomePage } from './HomePage'
-import './styles.css'
+import '../../design-system/components.css'
+import './map.css'
 
 const ViewerPage = lazy(() => import('./ViewerPage').then((m) => ({ default: m.ViewerPage })))
+const DesignPage = lazy(() => import('./design/DesignPage').then((m) => ({ default: m.DesignPage })))
 const PanelApp = lazy(() => import('./panel/PanelApp').then((m) => ({ default: m.PanelApp })))
 
 function App() {
@@ -29,6 +31,12 @@ function App() {
     return (
       <Suspense fallback={null}>
         <PanelApp page={token} />
+      </Suspense>
+    )
+  if (page === 'design')
+    return (
+      <Suspense fallback={null}>
+        <DesignPage />
       </Suspense>
     )
   if (page === 'teste') return <HomePage />

@@ -1,0 +1,12 @@
+.design section { margin-bottom: var(--space-6); }
+.swatches { display: grid; grid-template-columns: minmax(150px, 1.4fr) repeat(4, minmax(0, 1fr)); gap: var(--space-2); align-items: center; padding: var(--space-2) 0; }
+.swatches figure { margin: 0; }
+.swatches figure > div { height: 48px; border: 1px solid var(--color-line); border-radius: var(--radius-sm); }
+.swatches figcaption { font-size: var(--text-sm); overflow-wrap: anywhere; }
+.sample { display: grid; grid-template-columns: 90px 1fr; gap: var(--space-3); align-items: center; padding: var(--space-1) 0; overflow-wrap: anywhere; }
+.bar-sample { height: var(--space-4); background: var(--color-accent); }
+.gelosia-sample { height: 14px; background: var(--gelosia) repeat-x center; }
+@media (max-width: 560px) {
+  .swatches { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .swatches > div { grid-column: 1 / -1; }
+}

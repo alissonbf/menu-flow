@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { call, type Settings } from './api'
 import { formatTime, moneyInput, parseMoney, parseTime } from '../shared/format'
-import { ErrorText, Field, MoneyField, useAction } from '../shared/ui'
+import { Button, ErrorText, Field, MoneyField, useAction } from '../shared/ui'
 
 const WEEKDAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']
 
@@ -120,7 +120,7 @@ function RestaurantForm({ settings, onChange }: Props) {
         </select>
       </Field>
       <ErrorText>{error}</ErrorText>
-      <button disabled={busy}>Salvar dados</button>
+      <Button disabled={busy}>Salvar dados</Button>
       <Saved show={saved} />
     </form>
   )
@@ -172,7 +172,7 @@ function HoursForm({ settings, onChange }: Props) {
       }}
     >
       <h2>Horário de funcionamento</h2>
-      <p className="note">
+      <p className="muted">
         Um dia pode ter mais de um período, como almoço e jantar. Se fechar depois da meia-noite, use a
         hora do dia seguinte: 18:00 às 02:00.
       </p>
@@ -182,7 +182,7 @@ function HoursForm({ settings, onChange }: Props) {
           <div className="day" key={weekday}>
             <strong>{label}</strong>
             <div className="grow">
-              {day.length === 0 && <span className="note">Fechado</span>}
+              {day.length === 0 && <span className="muted">Fechado</span>}
               {day.map((period) => (
                 <div className="period" key={period.key}>
                   <input
@@ -200,31 +200,31 @@ function HoursForm({ settings, onChange }: Props) {
                     value={period.closes}
                     onChange={(event) => update(period.key, { closes: event.target.value })}
                   />
-                  <button
+                  <Button
                     type="button"
-                    className="icon"
+                    variant="secondary" icon
                     aria-label={`Tirar período de ${label}`}
                     onClick={() => set(periods.filter((other) => other.key !== period.key))}
                   >
                     ×
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>
-            <button
+            <Button
               type="button"
-              className="secondary"
+              variant="secondary"
               aria-label={`Adicionar período em ${label}`}
               disabled={day.length >= 4}
               onClick={() => set([...periods, draft(weekday, '18:00', '23:00')])}
             >
               Adicionar
-            </button>
+            </Button>
           </div>
         )
       })}
       <ErrorText>{error}</ErrorText>
-      <button disabled={busy}>Salvar horário</button>
+      <Button disabled={busy}>Salvar horário</Button>
       <Saved show={saved} />
     </form>
   )
@@ -237,13 +237,13 @@ function NeighborhoodsForm({ settings, onChange }: Props) {
   return (
     <section className="card">
       <h2>Bairros atendidos</h2>
-      {settings.neighborhoods.length === 0 && <p className="note">Nenhum bairro cadastrado.</p>}
+      {settings.neighborhoods.length === 0 && <p className="muted">Nenhum bairro cadastrado.</p>}
       <ul className="chips">
         {settings.neighborhoods.map((neighborhood) => (
           <li key={neighborhood.id}>
             {neighborhood.name}
-            <button
-              className="icon"
+            <Button
+              variant="secondary" icon
               disabled={busy}
               aria-label={`Tirar ${neighborhood.name}`}
               onClick={() =>
@@ -254,7 +254,7 @@ function NeighborhoodsForm({ settings, onChange }: Props) {
               }
             >
               ×
-            </button>
+            </Button>
           </li>
         ))}
       </ul>
@@ -271,7 +271,7 @@ function NeighborhoodsForm({ settings, onChange }: Props) {
         <Field label="Novo bairro">
           <input required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
         </Field>
-        <button disabled={busy}>Adicionar bairro</button>
+        <Button disabled={busy}>Adicionar bairro</Button>
       </form>
       <ErrorText>{error}</ErrorText>
     </section>

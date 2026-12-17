@@ -3,7 +3,7 @@ import { formatMoney } from '../shared/format'
 import { RequestError, send } from '../shared/http'
 import type { OrderStatus } from '../shared/order'
 import { Countdown, orderAddress, OrderLines } from '../shared/OrderLines'
-import { ErrorText, Field, useAction } from '../shared/ui'
+import { Button, ErrorText, Field, Masthead, Notice, useAction } from '../shared/ui'
 import type { CustomerOrder } from './api'
 import { lastOrder, rememberOrder } from './cart'
 
@@ -75,11 +75,13 @@ export function OrderPage({ token }: { token: string }) {
 
   if (missing)
     return (
-      <main className="page shop">
-        <h1>Pedido</h1>
-        <p>{missing}</p>
-        <a href="#/">Ver o cardápio</a>
-      </main>
+      <>
+        <Masthead title="Pedido" />
+        <main className="page shop">
+          <p>{missing}</p>
+          <a href="#/">Ver o cardápio</a>
+        </main>
+      </>
     )
   if (!order)
     return (
@@ -90,84 +92,87 @@ export function OrderPage({ token }: { token: string }) {
 
   const step = STEPS.findIndex(({ status }) => status === order.status)
   return (
-    <main className="page shop">
-      <h1>Pedido nº {order.number}</h1>
-      {offline && (
-        <p className="alert" role="alert">
-          Sem conexão. A situação abaixo pode estar desatualizada.
-        </p>
-      )}
+    <>
+      <Masthead title={`Pedido nº ${order.number}`}>{order.restaurant.name}</Masthead>
+      <main className="page shop">
+        {offline && (
+          <Notice tone="danger" role="alert">
+            Sem conexão. A situação abaixo pode estar desatualizada.
+          </Notice>
+        )}
 
-      {order.status === 'canceled' ? (
-        <div className="alert" role="status">
-          <strong>{CANCELED[order.cancel_reason!]}</strong>
-          {order.refusal_note && <div>Motivo: {order.refusal_note}</div>}
-          {order.refunded_cents > 0 && <div>Valor estornado: {formatMoney(order.refunded_cents)}.</div>}
-        </div>
-      ) : (
-        <ol className="steps" aria-label="Andamento do pedido">
-          {STEPS.map(({ status, label }, index) => {
-            const done = index < step || order.status === 'delivered'
-            return (
-              <li
-                key={status}
-                className={done ? 'done' : index === step ? 'current' : ''}
-                aria-current={index === step ? 'step' : undefined}
-              >
-                {label}
-              </li>
-            )
-          })}
-        </ol>
-      )}
+        {order.status === 'canceled' ? (
+          <Notice tone="danger" role="status">
+            <strong>{CANCELED[order.cancel_reason!]}</strong>
+            {order.refusal_note && <div>Motivo: {order.refusal_note}</div>}
+            {order.refunded_cents > 0 && <div>Valor estornado: {formatMoney(order.refunded_cents)}.</div>}
+          </Notice>
+        ) : (
+          <ol className="steps" aria-label="Andamento do pedido">
+            {STEPS.map(({ status, label }, index) => {
+              const done = index < step || order.status === 'delivered'
+              return (
+                <li
+                  key={status}
+                  className={done ? 'done' : index === step ? 'current' : ''}
+                  aria-current={index === step ? 'step' : undefined}
+                >
+                  {label}
+                </li>
+              )
+            })}
+          </ol>
+        )}
 
-      {order.status === 'awaiting_payment' && (
-        <section className="card">
+        {order.status === 'awaiting_payment' && (
+          <section className="card">
+            <p>
+              Pague {formatMoney(order.total_cents)} em até <Countdown order={order} />.
+            </p>
+            {order.can_simulate_payment && (
+              <>
+                <p className="muted">Pagamento de teste: nenhum valor é cobrado.</p>
+                <Button block disabled={busy} onClick={() => act('/simulated-payment')}>
+                  Simular pagamento
+                </Button>
+              </>
+            )}
+          </section>
+        )}
+        {order.status === 'paid' && (
           <p>
-            Pague {formatMoney(order.total_cents)} em até <Countdown order={order} />.
+            O restaurante tem <Countdown order={order} /> para responder. Sem resposta, o pedido é cancelado
+            e o valor, estornado.
           </p>
-          {order.can_simulate_payment && (
-            <>
-              <p className="note">Pagamento de teste: nenhum valor é cobrado.</p>
-              <button disabled={busy} onClick={() => act('/simulated-payment')}>
-                Simular pagamento
-              </button>
-            </>
-          )}
-        </section>
-      )}
-      {order.status === 'paid' && (
-        <p>
-          O restaurante tem <Countdown order={order} /> para responder. Sem resposta, o pedido é cancelado
-          e o valor, estornado.
-        </p>
-      )}
-      <ErrorText>{error}</ErrorText>
-      {(order.status === 'awaiting_payment' || order.status === 'paid') && (
-        <button
-          className={confirming ? 'stop' : 'secondary'}
-          disabled={busy}
-          onClick={() => (confirming ? act('/cancel') : setConfirming(true))}
-        >
-          {confirming ? 'Confirmar cancelamento' : 'Cancelar pedido'}
-        </button>
-      )}
+        )}
+        <ErrorText>{error}</ErrorText>
+        {(order.status === 'awaiting_payment' || order.status === 'paid') && (
+          <Button
+            block
+            variant={confirming ? 'danger' : 'secondary'}
+            disabled={busy}
+            onClick={() => (confirming ? act('/cancel') : setConfirming(true))}
+          >
+            {confirming ? 'Confirmar cancelamento' : 'Cancelar pedido'}
+          </Button>
+        )}
 
-      <section className="card summary">
-        <OrderLines order={order} />
-        <p className="note">
-          Entrega para {order.customer_name}: {orderAddress(order)}
+        <section className="card summary">
+          <OrderLines order={order} />
+          <p className="muted">
+            Entrega para {order.customer_name}: {orderAddress(order)}
+          </p>
+        </section>
+        <p>
+          Precisa de ajuda? Ligue para o restaurante:{' '}
+          <a href={`tel:${order.restaurant.phone.replace(/[^\d+]/g, '')}`}>{order.restaurant.phone}</a>
         </p>
-      </section>
-      <p>
-        Precisa de ajuda? Ligue para o restaurante:{' '}
-        <a href={`tel:${order.restaurant.phone.replace(/[^\d+]/g, '')}`}>{order.restaurant.phone}</a>
-      </p>
-      {!finished && <CopyLink />}
-      <p>
-        <a href="#/">Ver o cardápio</a>
-      </p>
-    </main>
+        {!finished && <CopyLink />}
+        <p>
+          <a href="#/">Ver o cardápio</a>
+        </p>
+      </main>
+    </>
   )
 }
 
@@ -190,9 +195,9 @@ function CopyLink() {
       <Field label="Link deste pedido" hint="Guarde para acompanhar em outro aparelho. Quem tem o link vê o pedido.">
         <input ref={input} readOnly value={location.href} onFocus={(event) => event.target.select()} />
       </Field>
-      <button className="secondary" onClick={copy}>
+      <Button block variant="secondary" onClick={copy}>
         {copied ? 'Link copiado' : 'Copiar link'}
-      </button>
+      </Button>
     </section>
   )
 }
