@@ -10,7 +10,8 @@ restaurante e entregador em um mesmo fluxo, do cardápio até a entrega.
 ## Preparar
 
 Requer [uv](https://docs.astral.sh/uv/), que cria o ambiente virtual e instala o
-Python 3.12 se faltar, e Node.js 24. Só esta etapa usa a internet:
+Python 3.12 se faltar, e Node.js 22.12 ou mais novo. Gerar o APK exige o Node.js 24;
+com o 22, o `npm ci` de `courier-app` só mostra um aviso. Só esta etapa usa a internet:
 
 ```bash
 cd backend
@@ -30,6 +31,28 @@ na pasta `backend`:
 ```bash
 uv run python -m app.download_map
 ```
+
+### Sem o uv
+
+Com o Python 3.12 já instalado, o `pip` faz o papel do uv, inclusive com um espelho
+de pacotes. Na pasta `backend`, no lugar de `uv sync`:
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -c "import tomllib; print(*tomllib.load(open('pyproject.toml', 'rb'))['project']['dependencies'], sep='\n')" > .venv/requirements.txt
+.venv/bin/pip install -r .venv/requirements.txt
+```
+
+Os comandos do `npm` são os mesmos. Nos outros comandos deste arquivo, troque
+`uv run python` por `.venv/bin/python`, `uv run uvicorn` por `.venv/bin/uvicorn` e
+`uv run alembic` por `.venv/bin/alembic`. A versão offline, por exemplo:
+
+```bash
+.venv/bin/python -m app.demo
+```
+
+Essa instalação não inclui os testes nem `app.download_map`. O `pip` também não usa o
+`uv.lock`: as bibliotecas indiretas podem vir em versões mais novas.
 
 ## Duas versões, uma chave
 
@@ -79,7 +102,8 @@ a região central, do Pacaembu à Vila Mariana e de Pinheiros à Liberdade.
 
 ## Versão online, com PostgreSQL
 
-Requer Docker. Na raiz do repositório e depois na pasta `backend`:
+Requer Docker, ou um PostgreSQL já instalado, indicado em `MENU_FLOW_DATABASE_URL`
+como explicado abaixo. Com o Docker, na raiz do repositório e depois na pasta `backend`:
 
 ```bash
 docker compose up -d --wait
@@ -245,7 +269,7 @@ antes e depois.
 Na web, o envio para quando a página sai da tela. O aplicativo em `courier-app`
 continua enviando com outro aplicativo aberto ou com a tela apagada.
 
-Para gerar o APK são necessários o JDK 21 e o SDK do Android, com as variáveis
+Para gerar o APK são necessários o Node.js 24, o JDK 21 e o SDK do Android, com as variáveis
 `JAVA_HOME` e `ANDROID_HOME` definidas. Na pasta `courier-app`:
 
 ```bash
