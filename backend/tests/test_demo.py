@@ -85,7 +85,7 @@ def test_repository_file_matches_the_models(tmp_path):
 def test_repository_file_has_no_customers_or_phones():
     with closing(sqlite3.connect(f"file:{demo_data.TEST_DATA}?mode=ro", uri=True)) as db:
         assert db.execute("SELECT count(*) FROM orders").fetchone() == (0,)
-        assert db.execute("SELECT phone FROM restaurant").fetchall() == [("",)]
+        assert db.execute("SELECT count(*) FROM restaurant").fetchone() == (0,)
 
 
 def test_orders_are_created_now(demo):

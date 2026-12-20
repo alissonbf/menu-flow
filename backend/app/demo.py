@@ -2,9 +2,9 @@
 
 O atalho liga MENU_FLOW_OFFLINE, mostra os endereços e inicia o servidor.
 
-O arquivo do repositório traz o restaurante, a equipe e o cardápio. Os clientes,
-os pedidos e os telefones são criados na primeira execução, com as datas de agora:
-assim o repositório não guarda nada com cara de dado pessoal.
+O arquivo do repositório traz a equipe, o cardápio, os horários e os bairros. Os
+dados do restaurante, os clientes e os pedidos são criados na primeira execução, com
+as datas de agora: assim o repositório não guarda nada com cara de dado pessoal.
 """
 
 import argparse
@@ -18,7 +18,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import uvicorn
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .db import create_tables, session_factory
@@ -124,10 +124,18 @@ def fake_phone(number: int, digits: int) -> str:
 
 
 def add_restaurant(db: Session) -> None:
-    restaurant = db.get_one(Restaurant, 1)
-    # O telefone fica vazio no arquivo; add_orders o preenche.
-    restaurant.name = "Cantina Vale d'Oliva"
-    restaurant.delivery_fee_cents, restaurant.minimum_order_cents = FEE, 3500
+    db.add(
+        Restaurant(
+            id=1,
+            name="Cantina Vale d'Oliva",
+            phone=fake_phone(0, 8),
+            delivery_fee_cents=FEE,
+            minimum_order_cents=3500,
+        )
+    )
+
+
+def add_hours_and_neighborhoods(db: Session) -> None:
     # Aberto o dia todo, para a demonstração funcionar a qualquer hora.
     db.add_all(OpeningHours(weekday=day, opens=0, closes=0) for day in range(7))
     db.add_all(Neighborhood(name=name, name_key=name_key(name)) for name in NEIGHBORHOODS)
@@ -236,8 +244,7 @@ def add_order(
 
 
 def add_orders(db: Session) -> None:
-    """Telefone do restaurante, clientes e pedidos, criados ao abrir o banco pela primeira vez."""
-    db.get_one(Restaurant, 1).phone = fake_phone(0, 8)
+    """Clientes e pedidos, criados ao abrir o banco pela primeira vez."""
     team = {user.login: user for user in db.scalars(select(User))}
     now = datetime.now(UTC)
     ago = lambda **age: now - timedelta(**age)  # noqa: E731
@@ -266,7 +273,9 @@ def add_orders(db: Session) -> None:
 def fill(sessions: sessionmaker[Session]) -> None:
     create_tables(sessions)
     with sessions.begin() as db:
-        add_restaurant(db)
+        # A linha do restaurante, criada vazia por create_tables, só entra na primeira execução.
+        db.execute(delete(Restaurant))
+        add_hours_and_neighborhoods(db)
         add_team(db)
         add_menu(db)
 
@@ -299,6 +308,7 @@ def prepare(database: Path, reset: bool = False) -> sessionmaker[Session]:
         # Se algo falhar no meio, a próxima vez não encontra um banco incompleto.
         try:
             with sessions.begin() as db:
+                add_restaurant(db)
                 add_orders(db)
         except BaseException:
             sessions.kw["bind"].dispose()
