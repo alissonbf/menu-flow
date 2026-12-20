@@ -80,9 +80,10 @@ uv run --offline python -m app.demo
 O comando liga `MENU_FLOW_OFFLINE` e mostra os endereços e os usuários.
 
 Não precisa de Docker, de PostgreSQL nem de cadastrar nada. O repositório já traz
-um banco SQLite pronto, `backend/app/demo.sqlite3`, com cardápio, equipe e pedidos
-fictícios. Na primeira vez, ele é copiado para `backend/data/demo.sqlite3`, com as
-datas ajustadas para hoje; é nessa cópia que as mudanças ficam. O terminal
+um banco SQLite pronto, `backend/app/demo.sqlite3`, com restaurante, cardápio e
+equipe fictícios. Na primeira vez, ele é copiado para `backend/data/demo.sqlite3`, e
+os clientes e pedidos de teste são criados com a data de hoje; é nessa cópia que as
+mudanças ficam. Os telefones são só de zeros. O terminal
 mostra os endereços, entre eles o de um pedido na rua, para ver o mapa.
 
 | Tela | Endereço | Usuários |

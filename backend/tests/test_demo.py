@@ -1,8 +1,8 @@
 import gzip
 import json
-import shutil
 import sqlite3
 from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from zipfile import ZipFile
 
 import pytest
@@ -82,19 +82,18 @@ def test_repository_file_matches_the_models(tmp_path):
     assert schema(demo_data.TEST_DATA) == schema(tmp_path / "novo.sqlite3"), message
 
 
-def test_dates_are_moved_to_now(tmp_path, monkeypatch):
-    old = tmp_path / "antigo.sqlite3"
-    shutil.copyfile(demo_data.TEST_DATA, old)
-    with closing(sqlite3.connect(old)) as db:
-        made_at = db.execute("PRAGMA user_version").fetchone()[0]
-    # Como se o projeto fosse clonado um ano depois.
-    monkeypatch.setattr(demo_data.time, "time", lambda: made_at + 365 * 86_400)
-    sessions = prepare(tmp_path / "demo.sqlite3")
-    with sessions() as db:
+def test_repository_file_has_no_customers_or_phones():
+    with closing(sqlite3.connect(f"file:{demo_data.TEST_DATA}?mode=ro", uri=True)) as db:
+        assert db.execute("SELECT count(*) FROM orders").fetchone() == (0,)
+        assert db.execute("SELECT phone FROM restaurant").fetchall() == [("",)]
+
+
+def test_orders_are_created_now(demo):
+    with demo.state.sessions() as db:
         waiting = db.scalar(select(Order).where(Order.status == PAID))
-        age = waiting.paid_at.timestamp() - made_at
-    sessions.kw["bind"].dispose()
-    assert abs(age - 365 * 86_400) < 60
+        phone = db.get_one(Restaurant, 1).phone
+    assert abs(waiting.paid_at - datetime.now(UTC)) < timedelta(minutes=1)
+    assert set(phone) <= set("(0) -") and set(waiting.customer_phone) <= set("(0) -1234567")
 
 
 FLAGS = ("MENU_FLOW_OFFLINE", "MENU_FLOW_SIMULATED_PAYMENT", "MENU_FLOW_SIMULATED_LOCATION")
@@ -143,7 +142,7 @@ def test_center_map_is_ready_after_a_clone(monkeypatch, tmp_path):
     monkeypatch.setattr(streets, "STREETS_FILE", folder / streets.STREETS_FILE.name)
     streets.unpack_center()
     found = streets.Streets(json.loads(gzip.decompress(streets.STREETS_FILE.read_bytes())))
-    for _, _, neighborhood, street, _, _ in demo_data.PEOPLE.values():
+    for _, neighborhood, street, _, _ in demo_data.PEOPLE.values():
         assert found.find(street, neighborhood), street
     for name in demo_data.NEIGHBORHOODS:
         assert found.find("", name), name

@@ -7,7 +7,7 @@ from app.hours import has_overlap, is_open, next_opening
 
 RESTAURANT = {
     "name": "Cantina",
-    "phone": "(11) 3333-4444",
+    "phone": "0000000000",
     "timezone": "America/Sao_Paulo",
     "delivery_fee_cents": 700,
     "minimum_order_cents": 2500,

@@ -1,6 +1,10 @@
 """Dados de teste da versão offline, e o atalho para rodá-la: python -m app.demo
 
 O atalho liga MENU_FLOW_OFFLINE, mostra os endereços e inicia o servidor.
+
+O arquivo do repositório traz o restaurante, a equipe e o cardápio. Os clientes,
+os pedidos e os telefones são criados na primeira execução, com as datas de agora:
+assim o repositório não guarda nada com cara de dado pessoal.
 """
 
 import argparse
@@ -8,14 +12,13 @@ import os
 import secrets
 import shutil
 import sqlite3
-import time
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import uvicorn
-from sqlalchemy import select, text, update
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from .db import create_tables, session_factory
@@ -28,7 +31,6 @@ from .models import (
     PAID,
     PREPARING,
     READY,
-    Base,
     Category,
     Item,
     ItemOptionGroup,
@@ -42,7 +44,6 @@ from .models import (
     Restaurant,
     Trip,
     User,
-    UtcDateTime,
 )
 from .orders import add_refund
 from .panel.settings import name_key
@@ -108,32 +109,37 @@ MENU = {
 }
 # Pessoas inventadas, em ruas reais de São Paulo, com numeração que não existe.
 PEOPLE = {
-    "Mariana": ("Mariana Albuquerque", "(20) 98417-2263", "Consolação", "Rua Augusta", "9215", "Apto 42"),
-    "Rafael": ("Rafael Nogueira", "(20) 99156-0738", "Liberdade", "Rua da Glória", "9080", "Sala 7"),
-    "Camila": ("Camila Prado", "(20) 98730-5519", "Jardim Paulista", "Alameda Lorena", "9467", ""),
-    "Otávio": ("Otávio Nunes", "(20) 99284-6107", "Vila Mariana", "Rua Vergueiro", "9312", "Casa 2"),
-    "Lívia": ("Lívia Ramos", "(20) 98865-3342", "Paraíso", "Rua Cubatão", "9058", "Apto 101"),
+    "Mariana": ("Mariana Albuquerque", "Consolação", "Rua Augusta", "9215", "Apto 42"),
+    "Rafael": ("Rafael Nogueira", "Liberdade", "Rua da Glória", "9080", "Sala 7"),
+    "Camila": ("Camila Prado", "Jardim Paulista", "Alameda Lorena", "9467", ""),
+    "Otávio": ("Otávio Nunes", "Vila Mariana", "Rua Vergueiro", "9312", "Casa 2"),
+    "Lívia": ("Lívia Ramos", "Paraíso", "Rua Cubatão", "9058", "Apto 101"),
 }
+
+
+def fake_phone(number: int, digits: int) -> str:
+    """Telefone só de zeros, que não existe; os últimos algarismos distinguem as pessoas."""
+    numbers = f"{number:0{digits}d}"
+    return f"(00) {numbers[:-4]}-{numbers[-4:]}"
 
 
 def add_restaurant(db: Session) -> None:
     restaurant = db.get_one(Restaurant, 1)
-    restaurant.name, restaurant.phone = "Cantina Vale d'Oliva", "(20) 3642-1870"
+    # O telefone fica vazio no arquivo; add_orders o preenche.
+    restaurant.name = "Cantina Vale d'Oliva"
     restaurant.delivery_fee_cents, restaurant.minimum_order_cents = FEE, 3500
     # Aberto o dia todo, para a demonstração funcionar a qualquer hora.
     db.add_all(OpeningHours(weekday=day, opens=0, closes=0) for day in range(7))
     db.add_all(Neighborhood(name=name, name_key=name_key(name)) for name in NEIGHBORHOODS)
 
 
-def add_team(db: Session) -> dict[str, User]:
+def add_team(db: Session) -> None:
     password_hash = hash_password(PASSWORD)
     team = {
         login: User(name=name, login=login, role=role, password_hash=password_hash)
         for name, login, role in TEAM
     }
     db.add_all(team.values())
-    db.flush()
-    return team
 
 
 def add_menu(db: Session) -> None:
@@ -195,7 +201,8 @@ def line(position: int, name: str, quantity: int, options: tuple = (), note: str
 def add_order(
     db: Session, team: dict[str, User], person: str, status: str, paid_at: datetime, *lines: tuple
 ) -> Order:
-    name, phone, neighborhood, street, number, complement = PEOPLE[person]
+    name, neighborhood, street, number, complement = PEOPLE[person]
+    phone = fake_phone(list(PEOPLE).index(person) + 1, 9)
     rows = [line(position, *data) for position, data in enumerate(lines)]
     subtotal = sum(row.unit_price_cents * row.quantity for row in rows)
     order = Order(
@@ -228,7 +235,10 @@ def add_order(
     return order
 
 
-def add_orders(db: Session, team: dict[str, User]) -> None:
+def add_orders(db: Session) -> None:
+    """Telefone do restaurante, clientes e pedidos, criados ao abrir o banco pela primeira vez."""
+    db.get_one(Restaurant, 1).phone = fake_phone(0, 8)
+    team = {user.login: user for user in db.scalars(select(User))}
     now = datetime.now(UTC)
     ago = lambda **age: now - timedelta(**age)  # noqa: E731
     big = "Grande, 8 fatias"
@@ -257,9 +267,8 @@ def fill(sessions: sessionmaker[Session]) -> None:
     create_tables(sessions)
     with sessions.begin() as db:
         add_restaurant(db)
-        team = add_team(db)
+        add_team(db)
         add_menu(db)
-        add_orders(db, team)
 
 
 def save_test_data(target: Path = TEST_DATA) -> None:
@@ -270,32 +279,10 @@ def save_test_data(target: Path = TEST_DATA) -> None:
         fill(sessions)
         sessions.kw["bind"].dispose()
         with closing(sqlite3.connect(path, isolation_level=None)) as db:
-            # A hora em que foi feito, para move_dates saber quanto avançar.
-            db.execute(f"PRAGMA user_version = {int(time.time())}")
             # Um arquivo só, sem os auxiliares -wal e -shm.
             db.execute("PRAGMA journal_mode = DELETE")
             db.execute("VACUUM")
         shutil.copyfile(path, target)
-
-
-def move_dates(sessions: sessionmaker[Session]) -> None:
-    """Traz as datas para agora: senão os pedidos em andamento estariam vencidos."""
-    with sessions.begin() as db:
-        made_at = db.scalar(text("PRAGMA user_version"))
-        age = timedelta(seconds=int(time.time()) - made_at)
-        for table in Base.metadata.sorted_tables:
-            dates = [column for column in table.columns if isinstance(column.type, UtcDateTime)]
-            if not dates:
-                continue
-            [key] = table.primary_key.columns
-            for row in db.execute(select(key, *dates)).all():
-                moved = {
-                    column.name: value + age
-                    for column, value in zip(dates, row[1:], strict=True)
-                    if value is not None
-                }
-                if moved:
-                    db.execute(update(table).where(key == row[0]).values(moved))
 
 
 def prepare(database: Path, reset: bool = False) -> sessionmaker[Session]:
@@ -311,7 +298,8 @@ def prepare(database: Path, reset: bool = False) -> sessionmaker[Session]:
     if new:
         # Se algo falhar no meio, a próxima vez não encontra um banco incompleto.
         try:
-            move_dates(sessions)
+            with sessions.begin() as db:
+                add_orders(db)
         except BaseException:
             sessions.kw["bind"].dispose()
             database.unlink(missing_ok=True)

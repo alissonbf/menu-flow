@@ -18,7 +18,7 @@ def shop(owner):
     """Restaurante aberto, com pizza (tamanho obrigatório e adicionais) e refrigerante."""
     settings = {
         "name": "Cantina",
-        "phone": "(11) 3333-4444",
+        "phone": "0000000000",
         "timezone": "America/Sao_Paulo",
         "delivery_fee_cents": 700,
         "minimum_order_cents": 2000,
@@ -74,7 +74,7 @@ def order_body(shop, **changes):
     return {
         "request_key": f"{next(keys):032x}",
         "customer_name": "Bia",
-        "customer_phone": "(11) 98888-7777",
+        "customer_phone": "00000000001",
         "neighborhood_id": shop["neighborhood"],
         "street": "Rua das Flores",
         "street_number": "10",
@@ -122,7 +122,7 @@ def test_whole_path(customer, shop, attendant):
     paid = customer.post(f"{url}/simulated-payment").json()
     assert 590 <= paid["seconds_left"] <= 600
     order = panel_orders(attendant)["active"][0]
-    assert order["customer_phone"] == "(11) 98888-7777"
+    assert order["customer_phone"] == "00000000001"
     assert order["lines"][0] == {
         "name": "Pizza",
         "quantity": 2,
